@@ -15,5 +15,6 @@ structlog
 tenacity
 pytest
 pytest-cov
+httpx2
 ruff
 mypy
