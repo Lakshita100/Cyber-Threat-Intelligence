@@ -1,0 +1,1 @@
+# Generic Clear Web Collector\n\nOwner: Member 1\nStatus: scaffold\n

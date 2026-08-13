@@ -1,0 +1,1 @@
+# Darknet Paste Sites Collector\n\nOwner: Member 1 / Darknet collector owner\nStatus: scaffold\n\nMust use Tor SOCKS5 and fail closed if Tor is unavailable.\n
