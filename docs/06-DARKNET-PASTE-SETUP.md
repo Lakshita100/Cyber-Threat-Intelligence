@@ -60,3 +60,31 @@ Prove:
 5. indicators are defanged
 6. event validates
 7. event reaches Redis
+
+## Milestone status
+
+```text
+[ x ] 1. parser works
+[ x ] 2. scripts do not execute
+[ x ] 3. sanitization works
+[ x ] 4. indicators are extracted
+[ x ] 5. indicators are defanged
+[ x ] 6. event validates
+[ x ] 7. event reaches Redis (proven with live Tor, see below)
+```
+
+## Ingestion integration
+
+Events published to Redis are consumed by the Celery ingestion worker in
+`processing/ingestion/` (see its README). The worker drains the
+`cti:ingestion:events` queue, validates each event against the shared
+contract, and hands it to the processing layer.
+
+```text
+collector -> Redis (cti:ingestion:events)
+         -> dispatch_ingestion_queue (Celery Beat)
+         -> ingest_event -> processing
+```
+
+Unit tests live in `collectors/darknet_paste/tests/` and are covered in
+`.github/workflows/ci.yml`.
