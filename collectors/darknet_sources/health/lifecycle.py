@@ -5,6 +5,8 @@ through DEGRADED to OFFLINE. Thresholds come from configuration, never
 constants. Records every observation for history.
 """
 
+from datetime import UTC, datetime
+
 from ..config import DarknetSourcesSettings
 from ..models.registry import SourceRecord, SourceStatus
 from ..registry.repository import SourceRegistry
@@ -28,7 +30,7 @@ class SourceHealth:
         content_hash: str = "",
         parser_type: str = "generic_paste",
     ) -> SourceRecord:
-        now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
+        now = datetime.now(UTC)
 
         # a single success resets the failure streak; status returns to ACTIVE
         self._registry.record_observation(
@@ -60,7 +62,7 @@ class SourceHealth:
         status_code: int | None = None,
         latency_ms: int | None = None,
     ) -> SourceRecord:
-        now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
+        now = datetime.now(UTC)
 
         self._registry.record_observation(
             source_id=source.source_id,
