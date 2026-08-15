@@ -178,6 +178,9 @@ def health_check_source(self, source_id: str) -> str:
     source = registry.get_source(source_id)
     if source is None:
         return "skipped"
+    if source.status in (SourceStatus.BLOCKED, SourceStatus.DISABLED):
+        logger.info("health_check_skipped", reason="disabled_or_blocked", source_id=source_id)
+        return "skipped"
     transport = _build_transport(settings)
     health = SourceHealth(registry, settings)
 

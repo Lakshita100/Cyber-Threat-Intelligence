@@ -171,3 +171,51 @@ def test_health_check_active_sources_empty_registry(monkeypatch, tmp_db: str) ->
         lambda: SourceRegistry(tmp_db),
     )
     assert health_check_active_sources.run() == 0
+
+
+def test_health_check_source_skips_disabled_or_blocked(monkeypatch, tmp_db: str) -> None:
+    from collectors.darknet_sources.tasks import health_check_source
+
+    registry = SourceRegistry(tmp_db)
+    for source_id, status in (("disabled-1", SourceStatus.DISABLED), ("blocked-1", SourceStatus.BLOCKED)):
+        _activate_source(registry, source_id, f"http://{source_id}.onion/")
+        registry.update_source_status(source_id, status)
+
+    calls: list[str] = []
+
+    def fake_transport(settings):
+        class T:
+            def fetch(self, url):
+                calls.append(url)
+                raise AssertionError("must not fetch for disabled/blocked source")
+
+        return T()
+
+    monkeypatch.setattr("collectors.darknet_sources.tasks._registry", lambda: registry)
+    monkeypatch.setattr("collectors.darknet_sources.tasks._build_transport", fake_transport)
+
+    assert health_check_source.run(source_id="disabled-1") == "skipped"
+    assert health_check_source.run(source_id="blocked-1") == "skipped"
+    assert calls == []
+    assert registry.get_source("disabled-1").status == SourceStatus.DISABLED
+    assert registry.get_source("blocked-1").status == SourceStatus.BLOCKED
+
+
+def test_health_check_source_success_keeps_source_active(monkeypatch, tmp_db: str) -> None:
+    from collectors.darknet_sources.tasks import health_check_source
+
+    registry = SourceRegistry(tmp_db)
+    _activate_source(registry, "active-1", "http://x.onion/")
+
+    def fake_transport(settings):
+        class T:
+            def fetch(self, url):
+                return None
+
+        return T()
+
+    monkeypatch.setattr("collectors.darknet_sources.tasks._registry", lambda: registry)
+    monkeypatch.setattr("collectors.darknet_sources.tasks._build_transport", fake_transport)
+
+    assert health_check_source.run(source_id="active-1") == "healthy"
+    assert registry.get_source("active-1").status == SourceStatus.ACTIVE
