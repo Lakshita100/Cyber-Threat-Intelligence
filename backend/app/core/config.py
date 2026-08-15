@@ -9,4 +9,9 @@ class Settings(BaseSettings):
     neo4j_uri: str = "bolt://neo4j:7687"
     tor_socks_url: str = "socks5h://tor:9050"
 
+    #: Shared API key for admin (mutation) endpoints. Empty disables auth.
+    api_key: str = ""
+    #: Per-client-IP limit for admin mutations, per minute.
+    api_admin_rate_limit_per_minute: int = 30
+
 settings = Settings()
