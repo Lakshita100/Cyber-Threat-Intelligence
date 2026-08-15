@@ -112,7 +112,7 @@ class GenericPasteParser(BaseParser):
     def _extract_links(self, tree: HTMLParser) -> list[str]:
         links: list[str] = []
         for node in tree.css("a[href]"):
-            href = node.attributes.get("href", "").strip()
+            href = (node.attributes.get("href") or "").strip()
             if href and href not in links:
                 links.append(href)
         return links[:50]

@@ -89,7 +89,7 @@ class MigrationDetector:
         """
         tags = re.findall(r"<\s*([a-zA-Z][a-zA-Z0-9]*)", body)
         if tags:
-            counts = {}
+            counts: dict[str, int] = {}
             for token in tags:
                 token = token.lower()
                 counts[token] = counts.get(token, 0) + 1
@@ -97,11 +97,11 @@ class MigrationDetector:
             return json.dumps(top)
 
         words = re.findall(r"[a-zA-Z]{4,}", body)
-        counts = {}
+        word_counts: dict[str, int] = {}
         for token in words:
             token = token.lower()
-            counts[token] = counts.get(token, 0) + 1
-        top = [token for token, _ in sorted(counts.items(), key=lambda kv: -kv[1])[:100]]
+            word_counts[token] = word_counts.get(token, 0) + 1
+        top = [token for token, _ in sorted(word_counts.items(), key=lambda kv: -kv[1])[:100]]
         return json.dumps(top)
 
     @staticmethod

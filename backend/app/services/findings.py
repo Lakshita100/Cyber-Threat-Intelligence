@@ -87,6 +87,7 @@ class FindingsRepository:
             row = conn.execute(
                 f"SELECT count(*) AS count FROM findings {where}", params
             ).fetchone()
+            assert row is not None
         return int(row["count"])
 
     def get(self, finding_id: int) -> dict[str, Any] | None:
@@ -105,7 +106,9 @@ class FindingsRepository:
 
     def summary(self) -> dict[str, Any]:
         with psycopg.connect(self._dsn, row_factory=dict_row) as conn:
-            total = conn.execute("SELECT count(*) AS total FROM findings").fetchone()["total"]
+            total_row = conn.execute("SELECT count(*) AS total FROM findings").fetchone()
+            assert total_row is not None
+            total = total_row["total"]
             by_severity = conn.execute(
                 "SELECT severity, count(*) AS count FROM findings GROUP BY severity"
             ).fetchall()
