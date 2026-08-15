@@ -5,7 +5,7 @@ from typing import Any
 import requests
 from tenacity import retry, stop_after_attempt, wait_exponential
 
-from backend.app.models.events import Indicator, ObservationEvent
+from app.models.events import Indicator, ObservationEvent
 from collectors.common.base import BaseCollector
 from collectors.common.utils import compute_hash, defang_domain, defang_ip
 

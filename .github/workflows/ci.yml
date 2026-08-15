@@ -41,6 +41,7 @@ jobs:
       - run: mypy -p app -p collectors -p processing
       - run: PYTHONPATH=backend pytest backend/tests
       - run: pytest collectors/darknet_paste/tests
+      - run: pytest collectors/feodo/tests
       - run: DARKNET_SOURCES_TEST_DATABASE_URL=postgresql://cti:cti@localhost:5432/cti pytest collectors/darknet_sources/tests
       - run: INGESTION_REDIS_HOST=localhost pytest processing/ingestion/tests
       - run: pytest processing/tests
