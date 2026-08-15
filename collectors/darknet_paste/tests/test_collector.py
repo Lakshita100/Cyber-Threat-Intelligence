@@ -6,6 +6,7 @@ import collectors.darknet_paste.collector as collector_module
 from app.models.events import ObservationEvent
 from collectors.darknet_paste.collector import DarknetPasteCollector
 from collectors.darknet_paste.config import DarknetPasteSettings
+from collectors.darknet_paste.dedupe import Deduplicator
 from collectors.darknet_paste.errors import FetchError, TorUnavailableError
 
 
@@ -18,8 +19,8 @@ def _settings(seed_urls=None) -> DarknetPasteSettings:
     return DarknetPasteSettings(seed_urls=seed_urls or ["http://sitename.onion/paste/1"])
 
 
-def _collector(settings, html="<html><body><p>target 203.0.113.7</p></body></html>"):
-    collector = DarknetPasteCollector(settings)
+def _collector(settings, html="<html><body><p>target 203.0.113.7</p></body></html>", dedupe=None):
+    collector = DarknetPasteCollector(settings, deduplicator=dedupe or Deduplicator())
     collector.fetcher = MagicMock()
     collector.fetcher.fetch.return_value = html
     collector.publisher = MagicMock()
@@ -52,6 +53,21 @@ def test_collect_skips_duplicate_content():
     events = collector.collect()
     assert len(events) == 1
     assert collector.publisher.publish.call_count == 1
+
+
+def test_collect_skips_duplicate_content_across_runs_with_shared_store():
+    settings = _settings(seed_urls=["http://sitename.onion/paste/1"])
+    shared_dedupe = Deduplicator()
+    first = _collector(settings, dedupe=shared_dedupe)
+    second = _collector(settings, dedupe=shared_dedupe)
+
+    first_events = first.collect()
+    second_events = second.collect()
+
+    assert len(first_events) == 1
+    assert first.publisher.publish.call_count == 1
+    assert second_events == []
+    assert second.publisher.publish.call_count == 0
 
 
 def test_collect_fails_closed_when_tor_unavailable(monkeypatch):

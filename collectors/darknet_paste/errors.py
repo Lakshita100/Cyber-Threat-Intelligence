@@ -25,5 +25,9 @@ class PublishError(CollectorError):
     """Raised when a normalized event cannot be published."""
 
 
+class DedupeError(CollectorError):
+    """Raised when the persistent dedup store cannot be reached."""
+
+
 class InvalidConfigurationError(CollectorError):
     """Raised when collector configuration is invalid or incomplete."""

@@ -17,6 +17,7 @@ class DarknetPasteSettings(BaseSettings):
     redis_host: str = "redis"
     redis_port: int = 6379
     redis_queue: str = "cti:ingestion:events"
+    redis_dedup_key: str = "cti:dedup:paste_hashes"
 
     request_timeout_seconds: float = 30.0
     max_response_size_bytes: int = 5_000_000
