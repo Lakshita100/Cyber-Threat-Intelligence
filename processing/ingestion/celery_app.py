@@ -38,7 +38,7 @@ celery_app.conf.update(
             "schedule": source_settings.crawl_interval_seconds,
         },
         "darknet-health-check": {
-            "task": "collectors.darknet_sources.tasks.health_check_source",
+            "task": "collectors.darknet_sources.tasks.health_check_active_sources",
             "schedule": 900.0,
         },
         "darknet-investigate-migration": {

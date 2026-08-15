@@ -190,6 +190,31 @@ def health_check_source(self, source_id: str) -> str:
 
 
 @celery_app.task(
+    name=f"{TASK_NAME_PREFIX}.health_check_active_sources",
+    bind=True,
+    max_retries=3,
+    default_retry_delay=60,
+    autoretry_for=(Exception,),
+    retry_backoff=True,
+    retry_backoff_max=300,
+)
+def health_check_active_sources(self) -> int:
+    """Dispatch a health probe for every ACTIVE source in the registry.
+
+    Scheduled by Celery Beat as ``darknet-health-check``. The beat entry
+    cannot pass a ``source_id`` (it changes over time), so this dispatches
+    one ``health_check_source`` per ACTIVE source instead.
+    """
+    registry = _registry()
+    active = registry.list_sources(SourceStatus.ACTIVE)
+    for source in active:
+        health_check_source.delay(source_id=source.source_id)
+
+    logger.info("active_sources_health_dispatched", count=len(active))
+    return len(active)
+
+
+@celery_app.task(
     name=f"{TASK_NAME_PREFIX}.investigate_migration",
     bind=True,
     max_retries=2,

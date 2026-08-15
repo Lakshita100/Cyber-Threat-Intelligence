@@ -12,6 +12,7 @@ from collectors.darknet_sources.registry.repository import SourceRegistry
 from collectors.darknet_sources.tasks import (
     crawl_active_sources,
     discover_sources,
+    health_check_active_sources,
 )
 
 
@@ -123,3 +124,50 @@ def test_crawl_active_sources_empty_registry(monkeypatch, tmp_db: str) -> None:
         lambda: SourceRegistry(tmp_db),
     )
     assert crawl_active_sources.run() == 0
+
+
+def test_health_check_active_sources_dispatches_per_active(monkeypatch, tmp_db: str) -> None:
+    registry = SourceRegistry(tmp_db)
+    _activate_source(registry, "active-1", "http://x.onion/")
+    _activate_source(registry, "active-2", "http://y.onion/")
+    now = datetime.now(timezone.utc)
+    registry.upsert_source(
+        SourceRecord(
+            source_id="offline-1",
+            source_type=SourceType.PASTE,
+            current_url="http://z.onion/",
+            normalized_url="http://z.onion/",
+            onion_address="z.onion",
+            parser_type="generic_paste",
+            status=SourceStatus.OFFLINE,
+            discovery_method="test",
+            confidence=0.5,
+            first_seen=now,
+            created_at=now,
+            updated_at=now,
+        )
+    )
+
+    dispatched: list[str] = []
+
+    def fake_delay(source_id: str) -> None:
+        dispatched.append(source_id)
+
+    monkeypatch.setattr("collectors.darknet_sources.tasks._registry", lambda: registry)
+    monkeypatch.setattr(
+        "collectors.darknet_sources.tasks.health_check_source",
+        type("FakeTask", (), {"delay": staticmethod(fake_delay)})(),
+    )
+
+    count = health_check_active_sources.run()
+
+    assert count == 2
+    assert sorted(dispatched) == ["active-1", "active-2"]
+
+
+def test_health_check_active_sources_empty_registry(monkeypatch, tmp_db: str) -> None:
+    monkeypatch.setattr(
+        "collectors.darknet_sources.tasks._registry",
+        lambda: SourceRegistry(tmp_db),
+    )
+    assert health_check_active_sources.run() == 0
