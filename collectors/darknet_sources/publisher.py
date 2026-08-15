@@ -6,6 +6,7 @@ and the same queue the ingestion worker already consumes.
 """
 
 
+from collectors.darknet_paste.config import DarknetPasteSettings
 from collectors.darknet_paste.models import (
     PasteRecord,
 )
@@ -26,7 +27,17 @@ class SourceEventPublisher:
         publisher: DarknetPastePublisher | None = None,
     ) -> None:
         self._settings = settings
-        self._publisher = publisher or DarknetPastePublisher(settings)
+        if publisher is None:
+            publisher = DarknetPastePublisher(
+                DarknetPasteSettings(
+                    redis_host=settings.redis_host,
+                    redis_port=settings.redis_port,
+                    redis_queue=settings.redis_queue,
+                    redis_connect_timeout_seconds=settings.redis_connect_timeout_seconds,
+                    redis_timeout_seconds=settings.redis_timeout_seconds,
+                )
+            )
+        self._publisher = publisher
 
     def publish(self, document: SourceDocument) -> str:
         from app.models.events import Indicator

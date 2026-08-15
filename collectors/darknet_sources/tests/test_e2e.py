@@ -192,6 +192,19 @@ def test_update_migration_candidate_allows_known_field(tmp_db: str) -> None:
     assert row["status"] == "REJECTED"
 
 
+def test_source_event_publisher_builds_redis_publisher_from_source_settings() -> None:
+    """Default (non-injected) publisher must accept DarknetSourcesSettings."""
+    from collectors.darknet_sources.publisher import SourceEventPublisher
+
+    settings = DarknetSourcesSettings(
+        tor_socks_url="__offline__",
+        postgres_url="sqlite:///:memory:",
+    )
+    publisher = SourceEventPublisher(settings)
+    assert publisher._publisher._client is not None
+    assert publisher._publisher.settings.redis_queue == "cti:ingestion:events"
+
+
 def test_e2e_migration_lifecycle(tmp_db: str, fixture_content) -> None:
     """Full migration acceptance: old source -> migrated to new address."""
     old_url = "http://oldservice.onion/paste"
