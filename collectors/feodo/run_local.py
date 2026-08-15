@@ -1,0 +1,29 @@
+import json
+import sys
+from pathlib import Path
+
+# Ensure project root is in sys.path
+root_dir = Path(__file__).resolve().parent.parent.parent
+if str(root_dir) not in sys.path:
+    sys.path.insert(0, str(root_dir))
+
+from collectors.feodo.collector import FeodoCollector
+
+
+def main():
+    print("Initializing Feodo Tracker Scraper...")
+    collector = FeodoCollector()
+    print(f"Fetching feed from {collector.feed_url}...")
+    try:
+        events = collector.collect()
+        print(f"Successfully collected {len(events)} observation events.")
+        if events:
+            print("\nSample Observation Event:")
+            print(json.dumps(events[0], indent=2))
+    except Exception as e:
+        print(f"Error during collection: {e}")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
