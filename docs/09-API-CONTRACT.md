@@ -19,11 +19,11 @@ GET  /findings/{id}                   single finding
 GET  /sources                         list sources
 GET  /sources/summary                 counts by status
 GET  /sources/migrations              pending migration candidates
-POST /sources/{id}/activate           set source ACTIVE
-POST /sources/{id}/disable            set source DISABLED
-POST /sources/migrations/{id}/confirm confirm migration
-POST /sources/migrations/{id}/reject  reject migration
-POST /sources/{id}/health-check       schedule a health probe
+POST /sources/{id}/activate           set source ACTIVE            [ADMIN]
+POST /sources/{id}/disable            set source DISABLED          [ADMIN]
+POST /sources/migrations/{id}/confirm confirm migration            [ADMIN]
+POST /sources/migrations/{id}/reject  reject migration             [ADMIN]
+POST /sources/{id}/health-check       schedule a health probe      [ADMIN]
 GET  /sources/{id}/history            addresses + observations
 ```
 
@@ -32,9 +32,25 @@ GET  /sources/{id}/history            addresses + observations
 
 Interactive docs are served at `/docs` (OpenAPI).
 
+## Admin (mutation) endpoints
+
+The five `[ADMIN]` endpoints change source/migration state and are protected
+by an opt-in shared API key:
+
+- Set `API_KEY` (e.g. `API_KEY=change-me`) to enable; leave empty to keep the
+  no-auth local workflow.
+- Present the key as the `X-API-Key` header:
+  `curl -X POST localhost:8000/sources/<id>/activate -H "X-API-Key: change-me"`
+- Without a valid key these endpoints return `401`.
+- Admin endpoints are also rate limited per client IP to
+  `API_ADMIN_RATE_LIMIT_PER_MINUTE` (default 30); excess requests return `429`.
+- Read endpoints (`GET /sources*`, `/findings*`) never require a key so the
+  analyst dashboard works unauthenticated.
+
 ## Contract rule
 
 - The API is read-only for findings; the persistence stage is the only writer.
 - Collectors publish events; backend workers consume and process them.
 - API schemas must be versioned before major changes.
-- There is no authentication layer yet; this is a known limitation.
+- Authentication was added in the "Verify & Harden" pass; it is intentionally
+  opt-in so local/demo deployments stay unchanged.
