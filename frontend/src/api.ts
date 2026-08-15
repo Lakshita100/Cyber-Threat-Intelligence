@@ -7,7 +7,7 @@ export interface Finding {
   record_id: string | null;
   indicator_type: string;
   indicator_value: string;
-  defanged: string;
+  defanged: boolean;
   confidence: number;
   enrichment: Record<string, unknown>;
   risk_score: number;
@@ -88,12 +88,4 @@ export function formatTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString();
-}
-
-export function isDefanged(value: string): boolean {
-  return value.includes("[") || value.includes("]");
-}
-
-export function defangDisplay(value: string): string {
-  return value;
 }

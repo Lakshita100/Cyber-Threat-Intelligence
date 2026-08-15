@@ -38,7 +38,7 @@ export default function FilterBar({ query, onQueryChange }: Props) {
           }
         >
           <option value="">all</option>
-          {["cve", "ipv4", "ipv6", "domain", "email", "hash", "url"].map((t) => (
+          {["cve", "ipv4", "ipv6", "domain", "email", "url", "onion", "md5", "sha1", "sha256"].map((t) => (
             <option key={t} value={t}>
               {t}
             </option>
