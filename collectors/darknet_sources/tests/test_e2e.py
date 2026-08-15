@@ -147,6 +147,51 @@ def test_offline_crawl_degrades_on_transport_failure(tmp_db: str) -> None:
     assert refreshed.consecutive_failures == 1
 
 
+def test_update_migration_candidate_rejects_unknown_field(tmp_db: str) -> None:
+    """Caller-supplied column keys are rejected (SQL-injection hardening)."""
+    import pytest
+
+    from collectors.darknet_sources.errors import RegistryError
+
+    registry = SourceRegistry(tmp_db)
+    registry.upsert_source(_make_source("src-1", "http://x.onion/"))
+    candidate_id = registry.add_migration_candidate(
+        old_source_id="src-1",
+        new_url="http://y.onion/",
+        confidence=0.9,
+        evidence="title + fingerprint match",
+    )
+
+    with pytest.raises(
+        RegistryError, match="unsupported migration candidate field"
+    ):
+        registry.update_migration_candidate(
+            candidate_id, status="CONFIRMED", evil_column="DROP TABLE sources"
+        )
+
+    still_pending = registry.migration_candidates(status="PENDING")
+    assert any(c["candidate_id"] == candidate_id for c in still_pending)
+
+
+def test_update_migration_candidate_allows_known_field(tmp_db: str) -> None:
+    registry = SourceRegistry(tmp_db)
+    registry.upsert_source(_make_source("src-1", "http://x.onion/"))
+    candidate_id = registry.add_migration_candidate(
+        old_source_id="src-1",
+        new_url="http://y.onion/",
+        confidence=0.9,
+        evidence="sig",
+    )
+
+    registry.update_migration_candidate(
+        candidate_id, status="REJECTED", resolved_at="2026-01-01T00:00:00+00:00"
+    )
+
+    rows = registry.migration_candidates()
+    row = next(c for c in rows if c["candidate_id"] == candidate_id)
+    assert row["status"] == "REJECTED"
+
+
 def test_e2e_migration_lifecycle(tmp_db: str, fixture_content) -> None:
     """Full migration acceptance: old source -> migrated to new address."""
     old_url = "http://oldservice.onion/paste"

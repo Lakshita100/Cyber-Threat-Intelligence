@@ -99,6 +99,13 @@ CREATE INDEX IF NOT EXISTS idx_sources_observations_source
     ON crawl_observations(source_id, crawled_at);
 """
 
+#: Columns of migration_candidates that update_migration_candidate may set.
+#: Kept as an explicit allowlist so no caller-supplied key is ever
+#: interpolated into SQL.
+_MIGRATION_CANDIDATE_FIELDS = frozenset(
+    {"status", "confidence", "evidence", "resolved_at", "new_source_id"}
+)
+
 
 def init_schema(dsn: str) -> None:
     """Create the registry tables idempotently (safe to call on every start)."""
@@ -411,6 +418,11 @@ class SourceRegistry:
     def update_migration_candidate(
         self, candidate_id: int, **fields: object
     ) -> None:
+        unexpected = set(fields) - _MIGRATION_CANDIDATE_FIELDS
+        if unexpected:
+            raise RegistryError(
+                f"unsupported migration candidate field(s): {sorted(unexpected)}"
+            )
         with psycopg.connect(self._dsn, row_factory=dict_row) as conn:
             row = conn.execute(
                 "SELECT * FROM migration_candidates WHERE candidate_id=%s",
