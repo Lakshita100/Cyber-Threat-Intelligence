@@ -1,0 +1,50 @@
+from celery import Celery
+
+from collectors.darknet_sources.config import DarknetSourcesSettings
+
+from .config import IngestionSettings
+
+settings = IngestionSettings()
+source_settings = DarknetSourcesSettings()
+
+celery_app = Celery(
+    "cti",
+    broker=settings.redis_url,
+    backend=settings.redis_url,
+    include=[
+        "processing.ingestion.tasks",
+        "processing.ingestion.pipeline",
+        "processing.persistence.tasks",
+        "collectors.darknet_sources.tasks",
+    ],
+)
+
+celery_app.conf.update(
+    task_serializer="json",
+    result_serializer="json",
+    accept_content=["json"],
+    task_default_queue=settings.celery_queue,
+    beat_schedule={
+        "drain-ingestion-queue": {
+            "task": "processing.ingestion.tasks.dispatch_ingestion_queue",
+            "schedule": settings.poll_interval_seconds,
+        },
+        "darknet-discover-sources": {
+            "task": "collectors.darknet_sources.tasks.discover_sources",
+            "schedule": 3600.0,
+        },
+        "darknet-crawl-active-sources": {
+            "task": "collectors.darknet_sources.tasks.crawl_active_sources",
+            "schedule": source_settings.crawl_interval_seconds,
+        },
+        "darknet-health-check": {
+            "task": "collectors.darknet_sources.tasks.health_check_source",
+            "schedule": 900.0,
+        },
+        "darknet-investigate-migration": {
+            "task": "collectors.darknet_sources.tasks.investigate_migration",
+            "schedule": 1800.0,
+        },
+    },
+    timezone="UTC",
+)

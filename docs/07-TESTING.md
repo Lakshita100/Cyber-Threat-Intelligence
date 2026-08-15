@@ -37,6 +37,15 @@ fixture
 
 No live darknet source is required for CI.
 
+## Source registry tests
+
+The resilient source registry (`collectors/darknet_sources`) is PostgreSQL-
+backed. Its tests exercise real PostgreSQL: shared state (a worker-style
+registry write is visible through the `/sources` API) and restart persistence
+(a fresh registry instance sees prior writes). These tests need a reachable
+PostgreSQL and are skipped when none is available; CI provisions a `postgres`
+service and runs them for real.
+
 ## Security test
 
 The collector must prove that a failed Tor connection cannot cause a direct network fallback.
