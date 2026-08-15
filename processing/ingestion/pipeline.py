@@ -22,8 +22,14 @@ logger = structlog.get_logger(__name__)
 TASK_NAME_PREFIX = "processing.pipeline"
 
 
-@celery_app.task(name=f"{TASK_NAME_PREFIX}.process_event")
-def process_event(payload: str) -> str:
+@celery_app.task(
+    name=f"{TASK_NAME_PREFIX}.process_event",
+    bind=True,
+    max_retries=3,
+    default_retry_delay=30,
+    autoretry_for=(Exception,),
+)
+def process_event(self, payload: str) -> str:
     """Run the full processing chain on a validated observation event."""
     event = ObservationEvent.model_validate_json(payload)
 

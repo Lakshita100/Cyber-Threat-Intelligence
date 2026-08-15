@@ -66,11 +66,16 @@ class DarknetPasteFetcher:
             )
 
             content_length = response.headers.get("Content-Length")
-            if content_length and int(content_length) > self._settings.max_response_size_bytes:
-                response.close()
-                raise ResponseTooLargeError(
-                    f"response exceeds size limit for {url!r}"
-                )
+            if content_length:
+                try:
+                    declared = int(content_length)
+                except ValueError:
+                    declared = None
+                if declared and declared > self._settings.max_response_size_bytes:
+                    response.close()
+                    raise ResponseTooLargeError(
+                        f"response exceeds size limit for {url!r}"
+                    )
 
             chunks: list[bytes] = []
             size = 0

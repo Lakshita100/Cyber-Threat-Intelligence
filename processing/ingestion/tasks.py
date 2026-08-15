@@ -29,13 +29,51 @@ def ingest_event(payload: str) -> str:
 
 
 def _enqueue_pipeline(payload: str) -> None:
-    """Schedule the processing pipeline for a validated event payload."""
+    """Schedule the processing pipeline for a validated event payload.
+
+    The pipeline is chained (process -> persist) and an ``on_error`` callback
+    moves the payload to a dead-letter queue if processing permanently fails,
+    so a dequeued event is never silently lost.
+    """
     from celery import chain
 
     from ..persistence.tasks import persist_event
     from .pipeline import process_event
 
-    chain(process_event.s(payload), persist_event.s()).apply_async()
+    chain(process_event.s(payload), persist_event.s()).on_error(
+        dead_letter_event.s(payload)
+    ).apply_async()
+
+
+@celery_app.task(name="processing.ingestion.tasks.dead_letter_event")
+def dead_letter_event(payload: str, *_args) -> None:
+    """Move a permanently-failed payload into the dead-letter queue.
+
+    ``_args`` absorbs the ``(request, exc, traceback)`` arguments Celery
+    appends to the error callback. Dead-lettering itself is best-effort: if
+    the queue cannot be reached the failure is logged rather than raised, so
+    the error handler never masks the original processing failure.
+    """
+    settings = IngestionSettings()
+    client = redis.Redis(
+        host=settings.redis_host,
+        port=settings.redis_port,
+        db=settings.redis_db,
+        decode_responses=True,
+    )
+    try:
+        client.rpush(settings.dead_letter_queue, payload)
+        logger.error(
+            "event_dead_lettered",
+            queue=settings.dead_letter_queue,
+        )
+    except redis.RedisError:
+        logger.exception(
+            "dead_letter_push_failed",
+            queue=settings.dead_letter_queue,
+        )
+    finally:
+        client.close()
 
 
 @celery_app.task(name="processing.ingestion.tasks.dispatch_ingestion_queue")
