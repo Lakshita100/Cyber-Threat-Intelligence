@@ -1,5 +1,6 @@
 import redis
 import structlog
+
 from app.models.events import ObservationEvent
 
 from .celery_app import celery_app

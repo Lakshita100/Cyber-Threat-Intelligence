@@ -1,5 +1,6 @@
 
 import structlog
+
 from app.models.events import ObservationEvent
 
 from .config import DarknetPasteSettings

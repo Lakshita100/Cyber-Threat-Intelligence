@@ -6,7 +6,6 @@ invent indicators. It reuses the collector's ``IocExtractor`` and
 """
 
 from app.models.events import Indicator
-
 from collectors.darknet_paste.defanger import Defender
 from collectors.darknet_paste.ioc_extractor import IocExtractor
 

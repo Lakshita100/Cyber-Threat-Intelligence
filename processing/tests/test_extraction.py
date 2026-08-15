@@ -1,5 +1,4 @@
 from app.models.events import Indicator
-
 from processing.extraction.service import ExtractionService
 
 from .conftest import _event

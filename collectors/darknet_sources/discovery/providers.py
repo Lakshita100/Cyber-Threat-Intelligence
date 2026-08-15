@@ -6,6 +6,7 @@ name so no provider and no URL is hard-coded.
 """
 
 from abc import ABC, abstractmethod
+from datetime import UTC
 
 from ..config import DarknetSourcesSettings
 from ..models.registry import SourceCandidate
@@ -47,9 +48,9 @@ class ConfiguredSeedProvider(DiscoveryProvider):
 
     @staticmethod
     def _now():
-        from datetime import datetime, timezone
+        from datetime import datetime
 
-        return datetime.now(timezone.utc)
+        return datetime.now(UTC)
 
 
 class SeedFileProvider(DiscoveryProvider):
@@ -70,7 +71,7 @@ class SeedFileProvider(DiscoveryProvider):
         if not path:
             return candidates
         try:
-            with open(path, "r", encoding="utf-8") as handle:
+            with open(path, encoding="utf-8") as handle:
                 for line in handle:
                     line = line.strip()
                     if not line or line.startswith("#"):
@@ -92,9 +93,9 @@ class SeedFileProvider(DiscoveryProvider):
 
     @staticmethod
     def _now():
-        from datetime import datetime, timezone
+        from datetime import datetime
 
-        return datetime.now(timezone.utc)
+        return datetime.now(UTC)
 
 
 class IndexProvider(DiscoveryProvider):

@@ -1,6 +1,6 @@
 """Tests for scheduled crawl + auto-activation task behavior."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from collectors.darknet_sources.config import DarknetSourcesSettings
 from collectors.darknet_sources.models.registry import (
@@ -25,7 +25,7 @@ def _settings(auto_activate: bool, seed_urls: list[str]) -> DarknetSourcesSettin
 
 
 def _activate_source(registry: SourceRegistry, source_id: str, url: str) -> None:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     registry.upsert_source(
         SourceRecord(
             source_id=source_id,
@@ -83,7 +83,7 @@ def test_discover_auto_activates_seed_sources(monkeypatch, tmp_db: str) -> None:
 def test_crawl_active_sources_dispatches_only_active(monkeypatch, tmp_db: str) -> None:
     registry = SourceRegistry(tmp_db)
     _activate_source(registry, "active-1", "http://x.onion/")
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     registry.upsert_source(
         SourceRecord(
             source_id="disabled-1",
@@ -130,7 +130,7 @@ def test_health_check_active_sources_dispatches_per_active(monkeypatch, tmp_db: 
     registry = SourceRegistry(tmp_db)
     _activate_source(registry, "active-1", "http://x.onion/")
     _activate_source(registry, "active-2", "http://y.onion/")
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     registry.upsert_source(
         SourceRecord(
             source_id="offline-1",

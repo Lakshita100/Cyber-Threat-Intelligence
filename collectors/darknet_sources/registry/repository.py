@@ -12,7 +12,7 @@ Schema is created idempotently via ``init_schema``, matching the existing
 Alembic/migration framework; DDL is versioned and additive only).
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import psycopg
 from psycopg.rows import dict_row
@@ -117,7 +117,7 @@ class SourceRegistry:
     # ---------------- sources ----------------
 
     def upsert_source(self, source: SourceRecord) -> SourceRecord:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         existing = self.get_source(source.source_id)
         if existing:
             updated = source.model_copy(update={"updated_at": now})
@@ -238,7 +238,7 @@ class SourceRegistry:
     # ---------------- addresses ----------------
 
     def add_address(self, source_id: str, url: str, status: str = "current") -> None:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         with psycopg.connect(self._dsn) as conn:
             conn.execute(
                 """
@@ -327,7 +327,7 @@ class SourceRegistry:
         error_category: str = "",
         error_message: str = "",
     ) -> None:
-        crawled_at = crawled_at or datetime.now(timezone.utc)
+        crawled_at = crawled_at or datetime.now(UTC)
         with psycopg.connect(self._dsn) as conn:
             conn.execute(
                 """
@@ -371,7 +371,7 @@ class SourceRegistry:
         evidence: str,
         new_source_id: str | None = None,
     ) -> int:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         with psycopg.connect(self._dsn, row_factory=dict_row) as conn:
             row = conn.execute(
                 """
@@ -449,7 +449,7 @@ class SourceRegistry:
             status=SourceStatus(row["status"]),
             discovery_method=row["discovery_method"],
             confidence=float(row["confidence"]),
-            first_seen=_parse(row["first_seen"]) or datetime.now(timezone.utc),
+            first_seen=_parse(row["first_seen"]) or datetime.now(UTC),
             last_seen=_parse(row["last_seen"]),
             last_success=_parse(row["last_success"]),
             last_failure=_parse(row["last_failure"]),
@@ -458,8 +458,8 @@ class SourceRegistry:
             last_error=row["last_error"],
             content_fingerprint=row["content_fingerprint"],
             source_fingerprint=row["source_fingerprint"],
-            created_at=_parse(row["created_at"]) or datetime.now(timezone.utc),
-            updated_at=_parse(row["updated_at"]) or datetime.now(timezone.utc),
+            created_at=_parse(row["created_at"]) or datetime.now(UTC),
+            updated_at=_parse(row["updated_at"]) or datetime.now(UTC),
         )
 
 

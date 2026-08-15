@@ -1,6 +1,8 @@
+from datetime import UTC
 from unittest.mock import MagicMock
 
 import psycopg
+
 from app.services.findings import FindingsRepository
 
 
@@ -28,7 +30,7 @@ def test_list_builds_filters(monkeypatch):
 
 def test_row_to_dict_parses_enrichment_json():
     import json
-    from datetime import datetime, timezone
+    from datetime import datetime
 
     from app.services.findings import _row_to_dict
 
@@ -46,7 +48,7 @@ def test_row_to_dict_parses_enrichment_json():
         "enrichment": json.dumps({"cvss": 9.8}),
         "risk_score": 0.9,
         "severity": "high",
-        "created_at": datetime(2026, 1, 1, tzinfo=timezone.utc),
+        "created_at": datetime(2026, 1, 1, tzinfo=UTC),
     }
     d = _row_to_dict(raw)
     assert d["enrichment"] == {"cvss": 9.8}

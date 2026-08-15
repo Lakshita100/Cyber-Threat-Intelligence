@@ -7,6 +7,7 @@ is registered separately so it can be disabled or scaled independently.
 """
 
 import structlog
+
 from app.models.events import ObservationEvent
 from app.models.processing import Finding, ProcessedEvent
 

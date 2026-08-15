@@ -13,12 +13,12 @@ Both run against real PostgreSQL (see ``conftest.py``); they are skipped when
 the test database is unreachable.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+
+from fastapi.testclient import TestClient
 
 import app.api.sources as sources_api
 from app.main import app
-from fastapi.testclient import TestClient
-
 from collectors.darknet_sources.config import DarknetSourcesSettings
 from collectors.darknet_sources.models.registry import (
     SourceRecord,
@@ -29,7 +29,7 @@ from collectors.darknet_sources.registry.repository import SourceRegistry
 
 
 def _make_source(source_id: str) -> SourceRecord:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     return SourceRecord(
         source_id=source_id,
         source_type=SourceType.PASTE,

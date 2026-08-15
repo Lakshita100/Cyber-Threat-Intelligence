@@ -1,5 +1,4 @@
 from app.models.events import Indicator
-
 from collectors.darknet_paste.defanger import Defender
 
 

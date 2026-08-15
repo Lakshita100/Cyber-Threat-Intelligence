@@ -6,6 +6,8 @@ All tasks are idempotent, carry retries with backoff, and never re-enqueue
 work blindly.
 """
 
+from datetime import UTC
+
 import structlog
 
 from .config import DarknetSourcesSettings
@@ -62,7 +64,7 @@ def discover_sources(self) -> int:
         existing = registry.get_source(candidate.candidate_id)
         if existing:
             continue
-        from datetime import datetime, timezone
+        from datetime import datetime
 
         status = SourceStatus.DISCOVERED
         if settings.auto_activate_seed_sources and candidate.discovery_method in (
@@ -81,8 +83,8 @@ def discover_sources(self) -> int:
             discovery_method=candidate.discovery_method,
             confidence=candidate.discovery_confidence,
             first_seen=candidate.discovered_at,
-            created_at=datetime.now(timezone.utc),
-            updated_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
+            updated_at=datetime.now(UTC),
         )
         registry.upsert_source(record)
         new_count += 1

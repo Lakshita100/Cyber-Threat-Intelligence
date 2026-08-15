@@ -9,7 +9,7 @@ as a candidate and requires explicit confirmation or rejection.
 import difflib
 import json
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from ..config import DarknetSourcesSettings
 from ..models.registry import SourceRecord, SourceStatus
@@ -157,7 +157,7 @@ class MigrationService:
         if not old:
             raise LookupError("old source no longer in registry")
 
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
 
         # mark the old source as MIGRATED but keep its history
         self._registry.update_source_status(
@@ -177,7 +177,7 @@ class MigrationService:
         return self._registry.get_source(old.source_id) or old
 
     def reject(self, candidate_id: int) -> None:
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         self._registry.update_migration_candidate(
             candidate_id, status="REJECTED", resolved_at=now
         )

@@ -1,10 +1,10 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import MagicMock
 
 import pytest
-from app.models.events import Indicator, ObservationEvent
 from pydantic import ValidationError
 
+from app.models.events import Indicator, ObservationEvent
 from processing.ingestion import tasks
 from processing.ingestion.tasks import dispatch_ingestion_queue, ingest_event
 
@@ -13,7 +13,7 @@ def _sample_event() -> ObservationEvent:
     return ObservationEvent(
         event_id="evt-001",
         source={"name": "darknet_paste", "type": "darknet", "url": "http://x.invalid/"},
-        collected_at=datetime.now(timezone.utc),
+        collected_at=datetime.now(UTC),
         record={"record_id": "p-1", "title": "leak"},
         indicators=[
             Indicator(type="ipv4", value="45[.]84[.]107[.]174", confidence=0.9)

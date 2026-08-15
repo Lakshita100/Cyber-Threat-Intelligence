@@ -5,7 +5,7 @@ extract, deduplicate, health and migration — runs without a live Tor
 connection, matching the offline fixture mode required by the spec.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from collectors.darknet_sources.config import DarknetSourcesSettings
 from collectors.darknet_sources.models.registry import (
@@ -19,7 +19,7 @@ from collectors.darknet_sources.transport.tor import FakeTransport, FetchResult
 
 
 def _make_source(source_id: str, url: str, status: SourceStatus = SourceStatus.ACTIVE) -> SourceRecord:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     return SourceRecord(
         source_id=source_id,
         source_type=SourceType.PASTE,

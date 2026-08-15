@@ -1,9 +1,9 @@
 from unittest.mock import MagicMock
 
 import pytest
-from app.models.events import ObservationEvent
 
 import collectors.darknet_paste.collector as collector_module
+from app.models.events import ObservationEvent
 from collectors.darknet_paste.collector import DarknetPasteCollector
 from collectors.darknet_paste.config import DarknetPasteSettings
 from collectors.darknet_paste.errors import FetchError, TorUnavailableError

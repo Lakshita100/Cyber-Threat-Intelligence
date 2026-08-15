@@ -1,5 +1,4 @@
 from app.models.events import Indicator, ObservationEvent
-
 from processing.enrichment.nvd import NvdClient
 from processing.enrichment.service import EnrichmentService
 

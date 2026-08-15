@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 import requests
@@ -36,7 +36,7 @@ class FeodoCollector(BaseCollector):
     def collect(self) -> list[dict[str, Any]]:
         """Scrapes Abuse.ch Feodo Tracker and returns normalized ObservationEvent dicts."""
         raw_records = self.fetch_feed()
-        collected_at = datetime.now(timezone.utc)
+        collected_at = datetime.now(UTC)
         events: list[dict[str, Any]] = []
 
         for record in raw_records:

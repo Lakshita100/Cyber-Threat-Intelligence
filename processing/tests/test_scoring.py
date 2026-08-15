@@ -1,5 +1,4 @@
 from app.models.events import Indicator
-
 from processing.scoring.service import ScoringService, _severity
 
 NVD_CRITICAL = {

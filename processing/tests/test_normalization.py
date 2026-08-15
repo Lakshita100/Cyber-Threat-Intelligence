@@ -1,5 +1,4 @@
 from app.models.events import Indicator
-
 from processing.normalization.service import NormalizationService
 
 

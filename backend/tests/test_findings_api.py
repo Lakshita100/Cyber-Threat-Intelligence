@@ -1,6 +1,7 @@
+from fastapi.testclient import TestClient
+
 import app.api.findings as findings_api
 from app.main import app
-from fastapi.testclient import TestClient
 
 _ITEM = {
     "id": 1,
