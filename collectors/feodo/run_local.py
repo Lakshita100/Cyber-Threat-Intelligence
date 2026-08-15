@@ -2,6 +2,8 @@ import json
 import sys
 from pathlib import Path
 
+import requests
+
 # Ensure project root is in sys.path
 root_dir = Path(__file__).resolve().parent.parent.parent
 if str(root_dir) not in sys.path:
@@ -20,7 +22,7 @@ def main():
         if events:
             print("\nSample Observation Event:")
             print(json.dumps(events[0], indent=2))
-    except Exception as e:
+    except (requests.exceptions.RequestException, ValueError, TypeError) as e:
         print(f"Error during collection: {e}")
         sys.exit(1)
 

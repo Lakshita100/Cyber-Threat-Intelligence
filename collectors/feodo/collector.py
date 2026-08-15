@@ -1,12 +1,13 @@
-from datetime import datetime, timezone
 import uuid
+from datetime import datetime, timezone
 from typing import Any
+
 import requests
 from tenacity import retry, stop_after_attempt, wait_exponential
 
+from backend.app.models.events import Indicator, ObservationEvent
 from collectors.common.base import BaseCollector
 from collectors.common.utils import compute_hash, defang_domain, defang_ip
-from backend.app.models.events import Indicator, ObservationEvent
 
 FEODO_FEED_URL = "https://feodotracker.abuse.ch/downloads/ipblocklist.json"
 
@@ -29,7 +30,7 @@ class FeodoCollector(BaseCollector):
         response.raise_for_status()
         data = response.json()
         if not isinstance(data, list):
-            raise ValueError(f"Expected a JSON array, received: {type(data)}")
+            raise TypeError(f"Expected a JSON array, received: {type(data)}")
         return data
 
     def collect(self) -> list[dict[str, Any]]:

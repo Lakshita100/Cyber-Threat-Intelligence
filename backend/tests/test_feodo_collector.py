@@ -1,4 +1,5 @@
 from unittest.mock import MagicMock, patch
+
 import pytest
 import requests
 
@@ -99,7 +100,7 @@ def test_feodo_collector_invalid_json_type(mock_get):
     mock_get.return_value = mock_response
 
     collector = FeodoCollector()
-    with pytest.raises(ValueError, match="Expected a JSON array"):
+    with pytest.raises(TypeError, match="Expected a JSON array"):
         collector.collect()
 
 
