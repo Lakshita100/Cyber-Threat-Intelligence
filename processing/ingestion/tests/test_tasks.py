@@ -55,6 +55,8 @@ def test_dispatch_ingestion_queue_drains_source_queue(monkeypatch):
     assert count == 1
     assert dispatched == [payload]
     fake_client.close.assert_called_once()
+    assert fake_redis_class.call_args.kwargs["socket_connect_timeout"] == 5.0
+    assert fake_redis_class.call_args.kwargs["socket_timeout"] == 30.0
 
 
 def test_dead_letter_event_pushes_to_dead_letter_queue(monkeypatch):
@@ -70,6 +72,7 @@ def test_dead_letter_event_pushes_to_dead_letter_queue(monkeypatch):
         "cti:ingestion:dead_letter", payload
     )
     fake_client.close.assert_called_once()
+    assert fake_redis_class.call_args.kwargs["socket_timeout"] == 30.0
 
 
 def test_dead_letter_event_swallows_redis_failure(monkeypatch):

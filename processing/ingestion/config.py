@@ -14,6 +14,8 @@ class IngestionSettings(BaseSettings):
     redis_host: str = "redis"
     redis_port: int = 6379
     redis_db: int = 0
+    redis_connect_timeout_seconds: float = 5.0
+    redis_timeout_seconds: float = 30.0
 
     #: Raw queue written by collectors (RPUSH). See collector publishers.
     source_queue: str = "cti:ingestion:events"

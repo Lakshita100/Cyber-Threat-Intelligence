@@ -49,6 +49,8 @@ class RedisDeduplicator:
             host=settings.redis_host,
             port=settings.redis_port,
             decode_responses=True,
+            socket_connect_timeout=settings.redis_connect_timeout_seconds,
+            socket_timeout=settings.redis_timeout_seconds,
         )
 
     def is_duplicate(self, content: str) -> bool:

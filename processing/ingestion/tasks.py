@@ -60,6 +60,8 @@ def dead_letter_event(payload: str, *_args) -> None:
         port=settings.redis_port,
         db=settings.redis_db,
         decode_responses=True,
+        socket_connect_timeout=settings.redis_connect_timeout_seconds,
+        socket_timeout=settings.redis_timeout_seconds,
     )
     try:
         client.rpush(settings.dead_letter_queue, payload)
@@ -88,6 +90,8 @@ def dispatch_ingestion_queue() -> int:
         host=settings.redis_host,
         port=settings.redis_port,
         decode_responses=True,
+        socket_connect_timeout=settings.redis_connect_timeout_seconds,
+        socket_timeout=settings.redis_timeout_seconds,
     )
 
     dispatched = 0
