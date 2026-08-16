@@ -6,7 +6,6 @@ from datetime import datetime
 from unittest.mock import MagicMock
 
 from app.models.events import ObservationEvent
-
 from collectors.clearweb.config import ClearwebSettings
 from collectors.clearweb.models import WebPageRecord
 from collectors.clearweb.publisher import ClearwebPublisher, build_event

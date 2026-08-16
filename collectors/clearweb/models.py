@@ -1,7 +1,8 @@
 from datetime import datetime
 
-from app.models.events import Indicator
 from pydantic import BaseModel, Field
+
+from app.models.events import Indicator
 
 CLEARWEB_SOURCE_NAME = "clearweb"
 CLEARWEB_SOURCE_TYPE = "clearweb"

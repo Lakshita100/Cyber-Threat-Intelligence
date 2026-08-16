@@ -1,8 +1,8 @@
 """Generic Clear Web Collector — orchestrates fetch, parse, sanitize, extract and publish."""
 
 import structlog
-from app.models.events import ObservationEvent
 
+from app.models.events import ObservationEvent
 from collectors.darknet_paste.dedupe import Deduplicator, content_hash
 from collectors.darknet_paste.defanger import Defender
 from collectors.darknet_paste.ioc_extractor import IocExtractor

@@ -1,8 +1,9 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
 import redis
+
 from app.models.events import ObservationEvent
 
 from .config import ClearwebSettings
@@ -41,7 +42,7 @@ def build_event(
             "type": CLEARWEB_SOURCE_TYPE,
             "url": record.source_url,
         },
-        collected_at=fetched_at or datetime.now(timezone.utc),
+        collected_at=fetched_at or datetime.now(UTC),
         record=record_payload,
         indicators=record.indicators,
         content_hash=f"sha256:{content_hash}",

@@ -1,3 +1,5 @@
+from contextlib import suppress
+
 from selectolax.parser import HTMLParser
 
 # Elements that can execute content or load external resources and must be removed.
@@ -51,10 +53,8 @@ class ClearwebSanitizer:
 
             for attr_name in list(node.attributes.keys()):
                 if attr_name.startswith("on"):
-                    try:
+                    with suppress(KeyError, AttributeError):
                         del node.attributes[attr_name]
-                    except (KeyError, AttributeError):
-                        pass
 
         body = tree.body
         if body is None:

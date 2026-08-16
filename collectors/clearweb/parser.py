@@ -208,7 +208,7 @@ class ClearwebParser:
         """Extract all <a href> links from the page."""
         links: list[str] = []
         for node in tree.css("a[href]"):
-            href = node.attributes.get("href", "").strip()
+            href = (node.attributes.get("href") or "").strip()
             if href and href not in links:
                 absolute = urljoin(source_url, href)
                 links.append(absolute)
