@@ -1,0 +1,2 @@
+# Line-ending policy so scripts with shebangs stay executable everywhere.
+*.sh text eol=lf
