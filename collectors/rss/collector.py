@@ -1,8 +1,9 @@
+import json
+import os
+
 from .config import RSS_FEEDS
 from .fetcher import RSSFetcher
 from .parser import RSSParser
-import json
-import os
 
 
 class RSSCollector:
@@ -40,5 +41,5 @@ if __name__ == "__main__":
         with open(out_path, "w", encoding="utf-8") as f:
             json.dump(articles, f, ensure_ascii=False, indent=2)
         print(f"Wrote {len(articles)} articles to {out_path}")
-    except Exception as e:
-        print(f"Failed to write articles to {out_path}: {e}")
+    except (OSError, TypeError) as exc:
+        print(f"Failed to write articles to {out_path}: {exc}")
