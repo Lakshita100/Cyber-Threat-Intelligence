@@ -31,6 +31,8 @@ try {
     Run "pytest backend/tests" { & $py -m pytest backend/tests }
     Run "pytest collectors/darknet_paste/tests" { & $py -m pytest collectors/darknet_paste/tests }
     Run "pytest collectors/feodo/tests" { & $py -m pytest collectors/feodo/tests }
+    Run "pytest collectors/clearweb" { & $py -m pytest collectors/clearweb }
+    Run "pytest collectors/darkweb/tests" { & $py -m pytest collectors/darkweb/tests }
 
     # DB-backed suites skip automatically when PostgreSQL is unreachable.
     Run "pytest collectors/darknet_sources/tests" { & $py -m pytest collectors/darknet_sources/tests }
