@@ -107,6 +107,18 @@ def test_streaming_body_limit_enforced():
             fetcher.fetch("http://sitename.onion/paste")
 
 
+def test_malformed_content_length_header_ignored():
+    settings = _settings(max_response_size_bytes=10)
+    fetcher = DarknetPasteFetcher(settings)
+    with patch("collectors.darknet_paste.fetcher.check_tor"), \
+         patch("collectors.darknet_paste.fetcher.requests.Session") as session_cls:
+        session = MagicMock()
+        session_cls.return_value.__enter__.return_value = session
+        session.get.return_value = _fake_response(b"x" * 50, content_length="not-a-number")
+        with pytest.raises(ResponseTooLargeError):
+            fetcher.fetch("http://sitename.onion/paste")
+
+
 @patch("collectors.darknet_paste.fetcher.check_tor")
 def test_request_failure_retries_then_raises(mock_check_tor):
     settings = _settings(max_retries=3, retry_backoff_seconds=0)

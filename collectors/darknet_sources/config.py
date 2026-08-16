@@ -28,6 +28,8 @@ class DarknetSourcesSettings(BaseSettings):
     redis_host: str = "redis"
     redis_port: int = 6379
     redis_queue: str = "cti:ingestion:events"
+    redis_connect_timeout_seconds: float = 5.0
+    redis_timeout_seconds: float = 30.0
 
     # --- source health ---
     degrade_after_failures: int = 3

@@ -14,9 +14,13 @@ class IngestionSettings(BaseSettings):
     redis_host: str = "redis"
     redis_port: int = 6379
     redis_db: int = 0
+    redis_connect_timeout_seconds: float = 5.0
+    redis_timeout_seconds: float = 30.0
 
     #: Raw queue written by collectors (RPUSH). See collector publishers.
     source_queue: str = "cti:ingestion:events"
+    #: Payloads that permanently fail processing are pushed here (dead letter).
+    dead_letter_queue: str = "cti:ingestion:dead_letter"
     #: Celery queue that carries normalized events into processing workers.
     celery_queue: str = "cti.ingestion"
     #: How often the dispatcher drains the raw collector queue.

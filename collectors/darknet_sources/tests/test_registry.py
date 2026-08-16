@@ -1,6 +1,6 @@
 """Tests for the source registry persistence layer."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from collectors.darknet_sources.models.registry import (
     SourceRecord,
@@ -11,7 +11,7 @@ from collectors.darknet_sources.registry.repository import SourceRegistry
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _make_source(source_id: str = "src-1", url: str = "http://x.onion/") -> SourceRecord:

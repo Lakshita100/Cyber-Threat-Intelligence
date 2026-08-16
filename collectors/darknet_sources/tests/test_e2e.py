@@ -5,7 +5,7 @@ extract, deduplicate, health and migration — runs without a live Tor
 connection, matching the offline fixture mode required by the spec.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from collectors.darknet_sources.config import DarknetSourcesSettings
 from collectors.darknet_sources.models.registry import (
@@ -19,7 +19,7 @@ from collectors.darknet_sources.transport.tor import FakeTransport, FetchResult
 
 
 def _make_source(source_id: str, url: str, status: SourceStatus = SourceStatus.ACTIVE) -> SourceRecord:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     return SourceRecord(
         source_id=source_id,
         source_type=SourceType.PASTE,
@@ -145,6 +145,64 @@ def test_offline_crawl_degrades_on_transport_failure(tmp_db: str) -> None:
     assert refreshed is not None
     assert refreshed.status == SourceStatus.DEGRADED
     assert refreshed.consecutive_failures == 1
+
+
+def test_update_migration_candidate_rejects_unknown_field(tmp_db: str) -> None:
+    """Caller-supplied column keys are rejected (SQL-injection hardening)."""
+    import pytest
+
+    from collectors.darknet_sources.errors import RegistryError
+
+    registry = SourceRegistry(tmp_db)
+    registry.upsert_source(_make_source("src-1", "http://x.onion/"))
+    candidate_id = registry.add_migration_candidate(
+        old_source_id="src-1",
+        new_url="http://y.onion/",
+        confidence=0.9,
+        evidence="title + fingerprint match",
+    )
+
+    with pytest.raises(
+        RegistryError, match="unsupported migration candidate field"
+    ):
+        registry.update_migration_candidate(
+            candidate_id, status="CONFIRMED", evil_column="DROP TABLE sources"
+        )
+
+    still_pending = registry.migration_candidates(status="PENDING")
+    assert any(c["candidate_id"] == candidate_id for c in still_pending)
+
+
+def test_update_migration_candidate_allows_known_field(tmp_db: str) -> None:
+    registry = SourceRegistry(tmp_db)
+    registry.upsert_source(_make_source("src-1", "http://x.onion/"))
+    candidate_id = registry.add_migration_candidate(
+        old_source_id="src-1",
+        new_url="http://y.onion/",
+        confidence=0.9,
+        evidence="sig",
+    )
+
+    registry.update_migration_candidate(
+        candidate_id, status="REJECTED", resolved_at="2026-01-01T00:00:00+00:00"
+    )
+
+    rows = registry.migration_candidates()
+    row = next(c for c in rows if c["candidate_id"] == candidate_id)
+    assert row["status"] == "REJECTED"
+
+
+def test_source_event_publisher_builds_redis_publisher_from_source_settings() -> None:
+    """Default (non-injected) publisher must accept DarknetSourcesSettings."""
+    from collectors.darknet_sources.publisher import SourceEventPublisher
+
+    settings = DarknetSourcesSettings(
+        tor_socks_url="__offline__",
+        postgres_url="sqlite:///:memory:",
+    )
+    publisher = SourceEventPublisher(settings)
+    assert publisher._publisher._client is not None
+    assert publisher._publisher.settings.redis_queue == "cti:ingestion:events"
 
 
 def test_e2e_migration_lifecycle(tmp_db: str, fixture_content) -> None:

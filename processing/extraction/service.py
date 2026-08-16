@@ -7,7 +7,6 @@ is not a threat verdict.
 """
 
 from app.models.events import Indicator, ObservationEvent
-
 from collectors.darknet_paste.defanger import Defender
 from collectors.darknet_paste.ioc_extractor import IocExtractor
 

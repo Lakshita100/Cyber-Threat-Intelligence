@@ -7,7 +7,7 @@ persisted and the error is contained so other collectors are unaffected.
 """
 
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from .config import DarknetSourcesSettings
 from .errors import TransportError
@@ -63,7 +63,7 @@ class DarknetSourceCrawler:
             return None
 
         latency_ms = int((time.monotonic() - started) * 1000)
-        fetched_at = datetime.now(timezone.utc)
+        fetched_at = datetime.now(UTC)
 
         try:
             return self._process(source, result.body, fetched_at, latency_ms)

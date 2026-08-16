@@ -2,8 +2,8 @@ from unittest.mock import MagicMock
 
 import pytest
 import redis
-from app.models.events import Indicator, ObservationEvent
 
+from app.models.events import Indicator, ObservationEvent
 from collectors.darknet_paste.config import DarknetPasteSettings
 from collectors.darknet_paste.errors import PublishError
 from collectors.darknet_paste.models import PasteRecord

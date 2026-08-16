@@ -1,9 +1,10 @@
 
 import structlog
+
 from app.models.events import ObservationEvent
 
 from .config import DarknetPasteSettings
-from .dedupe import Deduplicator, content_hash
+from .dedupe import Deduplicator, RedisDeduplicator, content_hash
 from .defanger import Defender
 from .errors import CollectorError, FetchError, TorUnavailableError
 from .fetcher import DarknetPasteFetcher
@@ -29,7 +30,11 @@ class DarknetPasteCollector:
 
     name = "darknet_paste"
 
-    def __init__(self, settings: DarknetPasteSettings) -> None:
+    def __init__(
+        self,
+        settings: DarknetPasteSettings,
+        deduplicator: Deduplicator | RedisDeduplicator | None = None,
+    ) -> None:
         self.settings = settings
         self.frontier = Frontier(seeds=settings.seed_urls)
         self.fetcher = DarknetPasteFetcher(settings)
@@ -37,7 +42,7 @@ class DarknetPasteCollector:
         self.sanitizer = DarknetPasteSanitizer()
         self.extractor = IocExtractor()
         self.defender = Defender()
-        self.deduplicator = Deduplicator()
+        self.deduplicator = deduplicator or RedisDeduplicator(settings)
         self.publisher = RedisPublisher(settings)
 
     def collect(self) -> list[ObservationEvent]:

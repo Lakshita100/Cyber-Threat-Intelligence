@@ -16,6 +16,6 @@ class ObservationEvent(BaseModel):
     source: dict[str, Any]
     collected_at: datetime
     record: dict[str, Any]
-    indicators: list[Indicator] = []
+    indicators: list[Indicator] = Field(default_factory=list)
     content_hash: str
     collector_version: str = "0.1.0"

@@ -7,7 +7,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 
-class SourceStatus(str, Enum):
+class SourceStatus(str, Enum):  # noqa: UP042 - keep (str, Enum); changing base class risks pydantic enum behavior
     DISCOVERED = "DISCOVERED"
     VALIDATING = "VALIDATING"
     ACTIVE = "ACTIVE"
@@ -19,7 +19,7 @@ class SourceStatus(str, Enum):
     DISABLED = "DISABLED"
 
 
-class SourceType(str, Enum):
+class SourceType(str, Enum):  # noqa: UP042 - keep (str, Enum); changing base class risks pydantic enum behavior
     PASTE = "paste"
     FORUM = "forum"
     MARKETPLACE = "marketplace"

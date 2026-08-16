@@ -9,7 +9,7 @@ as a candidate and requires explicit confirmation or rejection.
 import difflib
 import json
 import re
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from ..config import DarknetSourcesSettings
 from ..models.registry import SourceRecord, SourceStatus
@@ -89,7 +89,7 @@ class MigrationDetector:
         """
         tags = re.findall(r"<\s*([a-zA-Z][a-zA-Z0-9]*)", body)
         if tags:
-            counts = {}
+            counts: dict[str, int] = {}
             for token in tags:
                 token = token.lower()
                 counts[token] = counts.get(token, 0) + 1
@@ -97,11 +97,11 @@ class MigrationDetector:
             return json.dumps(top)
 
         words = re.findall(r"[a-zA-Z]{4,}", body)
-        counts = {}
+        word_counts: dict[str, int] = {}
         for token in words:
             token = token.lower()
-            counts[token] = counts.get(token, 0) + 1
-        top = [token for token, _ in sorted(counts.items(), key=lambda kv: -kv[1])[:100]]
+            word_counts[token] = word_counts.get(token, 0) + 1
+        top = [token for token, _ in sorted(word_counts.items(), key=lambda kv: -kv[1])[:100]]
         return json.dumps(top)
 
     @staticmethod
@@ -157,7 +157,7 @@ class MigrationService:
         if not old:
             raise LookupError("old source no longer in registry")
 
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
 
         # mark the old source as MIGRATED but keep its history
         self._registry.update_source_status(
@@ -177,7 +177,7 @@ class MigrationService:
         return self._registry.get_source(old.source_id) or old
 
     def reject(self, candidate_id: int) -> None:
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         self._registry.update_migration_candidate(
             candidate_id, status="REJECTED", resolved_at=now
         )

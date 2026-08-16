@@ -1,7 +1,8 @@
 from datetime import datetime
 
-from app.models.events import Indicator
 from pydantic import BaseModel, Field, HttpUrl
+
+from app.models.events import Indicator
 
 PASTE_SOURCE_NAME = "darknet_paste"
 PASTE_SOURCE_TYPE = "darknet"

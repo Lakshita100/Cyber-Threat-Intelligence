@@ -23,12 +23,29 @@ CREATE TABLE IF NOT EXISTS findings (
     enrichment    JSONB NOT NULL DEFAULT '{}',
     risk_score    DOUBLE PRECISION NOT NULL DEFAULT 0.0,
     severity      TEXT NOT NULL DEFAULT 'low',
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT uq_findings_event_indicator
+        UNIQUE (event_id, indicator_type, indicator_value)
 );
 
 CREATE INDEX IF NOT EXISTS idx_findings_event_id    ON findings (event_id);
 CREATE INDEX IF NOT EXISTS idx_findings_indicator   ON findings (indicator_type, indicator_value);
 CREATE INDEX IF NOT EXISTS idx_findings_severity    ON findings (severity);
+"""
+
+# Removes rows superseded by an earlier duplicate for the same
+# (event_id, indicator_type, indicator_value), keeping the first insert.
+_DEDUPE_DUPLICATES = """
+DELETE FROM findings a USING findings b
+WHERE a.id > b.id
+  AND a.event_id = b.event_id
+  AND a.indicator_type = b.indicator_type
+  AND a.indicator_value = b.indicator_value;
+"""
+
+_UNIQUE_INDEX = """
+CREATE UNIQUE INDEX IF NOT EXISTS uq_findings_event_indicator
+ON findings (event_id, indicator_type, indicator_value);
 """
 
 
@@ -41,6 +58,8 @@ class PostgresWriter:
     def init_schema(self) -> None:
         with psycopg.connect(self._dsn) as conn:
             conn.execute(_SCHEMA)
+            conn.execute(_DEDUPE_DUPLICATES)
+            conn.execute(_UNIQUE_INDEX)
             conn.commit()
 
     def write(self, processed: dict) -> int:
@@ -73,22 +92,23 @@ class PostgresWriter:
         if not rows:
             return 0
 
+        placeholders = ", ".join(["%s"] * len(rows[0]))
+        values_sql = ", ".join([f"({placeholders})"] * len(rows))
+        flat = [value for row in rows for value in row]
+        sql = f"""
+        INSERT INTO findings (
+            event_id, source_name, source_type, source_url,
+            record_id, indicator_type, indicator_value, defanged,
+            confidence, enrichment, risk_score, severity, created_at
+        ) VALUES {values_sql}
+        ON CONFLICT (event_id, indicator_type, indicator_value) DO NOTHING
+        RETURNING id
+        """
         with psycopg.connect(self._dsn) as conn:
-            with conn.cursor() as cur:
-                cur.executemany(
-                    """
-                    INSERT INTO findings (
-                        event_id, source_name, source_type, source_url,
-                        record_id, indicator_type, indicator_value, defanged,
-                        confidence, enrichment, risk_score, severity, created_at
-                    ) VALUES (
-                        %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
-                    )
-                    """,
-                    rows,
-                )
+            cur = conn.execute(sql, flat)
+            inserted = len(cur.fetchall())
             conn.commit()
-        return len(rows)
+        return inserted
 
 
 __all__ = ["PostgresWriter"]

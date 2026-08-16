@@ -1,6 +1,6 @@
 """Tests for source health lifecycle and migration detection."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from collectors.darknet_sources.config import DarknetSourcesSettings
 from collectors.darknet_sources.health.lifecycle import SourceHealth
@@ -14,7 +14,7 @@ from collectors.darknet_sources.registry.repository import SourceRegistry
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _make_source(source_id: str, url: str) -> SourceRecord:

@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any, ClassVar, Protocol
 
 import structlog
+
 from app.models.events import ObservationEvent
 
 from .nvd import NvdClient

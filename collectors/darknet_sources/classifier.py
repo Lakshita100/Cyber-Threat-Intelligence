@@ -48,7 +48,7 @@ class SourceClassifier:
             SourceType.MARKETPLACE: market,
             SourceType.CHAT: chat,
         }
-        best = max(scoring, key=scoring.get)
+        best = max(scoring, key=scoring.__getitem__)
         if scoring[best] == 0:
             return SourceType.UNKNOWN
         return best

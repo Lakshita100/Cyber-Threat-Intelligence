@@ -1,6 +1,6 @@
 """Tests for discovery, classification and validation."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from collectors.darknet_sources.classifier import SourceClassifier
 from collectors.darknet_sources.config import DarknetSourcesSettings
@@ -18,7 +18,7 @@ def _candidate(url: str = "http://example.onion/") -> SourceCandidate:
         candidate_url=url,
         normalized_url=url,
         discovery_method="test",
-        discovered_at=datetime.now(timezone.utc),
+        discovered_at=datetime.now(UTC),
         discovery_confidence=0.7,
         source_type_hint=SourceType.PASTE,
     )
