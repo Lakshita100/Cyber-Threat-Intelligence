@@ -2,14 +2,14 @@
 
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 from unittest.mock import MagicMock
 
 from app.models.events import ObservationEvent
+
 from collectors.clearweb.config import ClearwebSettings
 from collectors.clearweb.models import WebPageRecord
 from collectors.clearweb.publisher import ClearwebPublisher, build_event
-from collectors.darknet_paste.publisher import RedisPublisher as DarknetRedisPublisher
 
 
 def test_publisher_uses_correct_queue():
@@ -46,7 +46,7 @@ def test_publisher_payload_is_json_string():
     )
     event = build_event(record=record, content_hash="abc123")
     publisher.publish(event)
-    _, kwargs = client.rpush.call_args
+    _, _ = client.rpush.call_args
     payload = client.rpush.call_args[0][1]
     assert isinstance(payload, str)
     parsed = json.loads(payload)
@@ -116,8 +116,8 @@ def test_record_payload_contains_required_fields():
 
 
 def test_indicators_attached_to_event():
-    from collectors.darknet_paste.ioc_extractor import IocExtractor
     from collectors.darknet_paste.defanger import Defender
+    from collectors.darknet_paste.ioc_extractor import IocExtractor
 
     content = "IP 192.168.1.100 and domain evil.example.com"
     extractor = IocExtractor()

@@ -1,17 +1,17 @@
 """Smoke tests for the Generic Clear Web Collector."""
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from app.models.events import ObservationEvent
+
 from collectors.clearweb.collector import ClearwebCollector
 from collectors.clearweb.config import ClearwebSettings
 from collectors.clearweb.parser import ClearwebParser
-from collectors.clearweb.sanitizer import ClearwebSanitizer
 from collectors.clearweb.publisher import build_event
-from collectors.darknet_paste.ioc_extractor import IocExtractor
+from collectors.clearweb.sanitizer import ClearwebSanitizer
+from collectors.darknet_paste.dedupe import Deduplicator, content_hash
 from collectors.darknet_paste.defanger import Defender
-from collectors.darknet_paste.dedupe import content_hash, Deduplicator
-
+from collectors.darknet_paste.ioc_extractor import IocExtractor
 
 TEST_HTML = """
 <html>

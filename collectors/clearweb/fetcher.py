@@ -1,4 +1,3 @@
-import socket
 import time
 from urllib.parse import urlparse
 
