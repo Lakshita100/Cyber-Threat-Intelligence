@@ -1,0 +1,1 @@
+# Elasticsearch\nOptional search/indexing layer.\n
