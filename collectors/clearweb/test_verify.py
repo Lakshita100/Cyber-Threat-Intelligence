@@ -138,9 +138,9 @@ def test_indicators_attached_to_event():
 
 
 def test_config_matches_darknet_paste_pattern():
-    clearweb = ClearwebSettings()
+    clearweb = ClearwebSettings(_env_file=None)
     from collectors.darknet_paste.config import DarknetPasteSettings
-    darknet = DarknetPasteSettings()
+    darknet = DarknetPasteSettings(_env_file=None)
 
     assert clearweb.redis_host == darknet.redis_host
     assert clearweb.redis_port == darknet.redis_port

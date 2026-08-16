@@ -34,6 +34,10 @@ run "$PY" -m pytest collectors/darknet_paste/tests
 
 run "$PY" -m pytest collectors/feodo/tests
 
+run "$PY" -m pytest collectors/clearweb
+
+run "$PY" -m pytest collectors/darkweb/tests
+
 # DB-backed suites skip automatically when PostgreSQL is unreachable.
 run "$PY" -m pytest collectors/darknet_sources/tests
 
