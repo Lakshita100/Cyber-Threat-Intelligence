@@ -1,3 +1,4 @@
+
 version: '3.8'
 
 services:
@@ -42,3 +43,149 @@ volumes:
 networks:
   scraper_network:
     driver: bridge
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: cti
+      POSTGRES_USER: cti
+      POSTGRES_PASSWORD: cti
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/provision.sql:/provision.sql:ro
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cti -d cti"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  neo4j:
+    image: neo4j:5-community
+    restart: unless-stopped
+    environment:
+      NEO4J_AUTH: neo4j/change-me
+    volumes:
+      - neo4j_data:/data
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:7474 >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+
+  tor:
+    build:
+      context: ./infrastructure/tor
+    restart: unless-stopped
+    ports:
+      - "9050:9050"
+
+  worker:
+    build:
+      context: .
+      dockerfile: infrastructure/worker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+    environment:
+      INGESTION_REDIS_HOST: redis
+      POSTGRES_URL: postgresql://cti:cti@postgres:5432/cti
+      DARKNET_SOURCES_POSTGRES_URL: postgresql://cti:cti@postgres:5432/cti
+      DARKNET_SOURCES_SEED_URLS: '${DARKNET_SOURCES_SEED_URLS:-[]}'
+      DARKNET_SOURCES_AUTO_ACTIVATE_SEED_SOURCES: '${DARKNET_SOURCES_AUTO_ACTIVATE_SEED_SOURCES:-false}'
+      CLEARWEB_SEED_URLS: '${CLEARWEB_SEED_URLS:-[]}'
+      CLEARWEB_ENABLED: '${CLEARWEB_ENABLED:-true}'
+      OTX_API_KEY: '${OTX_API_KEY:-}'
+      OTX_ENABLED: '${OTX_ENABLED:-true}'
+      DARKWEB_SEARCH_QUERY: '${DARKWEB_SEARCH_QUERY:-}'
+      DARKWEB_ENABLED: '${DARKWEB_ENABLED:-true}'
+      FEODO_FEED_URL: '${FEODO_FEED_URL:-https://feodotracker.abuse.ch/downloads/ipblocklist.json}'
+      FEODO_ENABLED: '${FEODO_ENABLED:-true}'
+      RSS_FEED_URLS: '${RSS_FEED_URLS:-[]}'
+      RSS_FEEDS: '${RSS_FEEDS:-[]}'
+      RSS_ENABLED: '${RSS_ENABLED:-true}'
+      RSS_SCHEDULE_INTERVAL_SECONDS: '${RSS_SCHEDULE_INTERVAL_SECONDS:-1800}'
+      DARKNET_FORUM_FORUM_URLS: '${DARKNET_FORUM_FORUM_URLS:-[]}'
+      DARKNET_FORUM_FORUMS: '${DARKNET_FORUM_FORUMS:-[]}'
+      DARKNET_FORUM_ENABLED: '${DARKNET_FORUM_ENABLED:-false}'
+      DARKNET_FORUM_MAX_PAGES_PER_FORUM: '${DARKNET_FORUM_MAX_PAGES_PER_FORUM:-3}'
+      DARKNET_FORUM_SCHEDULE_INTERVAL_SECONDS: '${DARKNET_FORUM_SCHEDULE_INTERVAL_SECONDS:-3600}'
+      CLEARWEB_SCHEDULE_INTERVAL_SECONDS: '${CLEARWEB_SCHEDULE_INTERVAL_SECONDS:-1800}'
+      OTX_SCHEDULE_INTERVAL_SECONDS: '${OTX_SCHEDULE_INTERVAL_SECONDS:-3600}'
+      FEODO_SCHEDULE_INTERVAL_SECONDS: '${FEODO_SCHEDULE_INTERVAL_SECONDS:-3600}'
+      DARKWEB_SCHEDULE_INTERVAL_SECONDS: '${DARKWEB_SCHEDULE_INTERVAL_SECONDS:-86400}'
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_AUTH_USERNAME: neo4j
+      NEO4J_AUTH_PASSWORD: change-me
+
+  api:
+    build:
+      context: .
+      dockerfile: infrastructure/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+    environment:
+      POSTGRES_URL: postgresql://cti:cti@postgres:5432/cti
+      DARKNET_SOURCES_POSTGRES_URL: postgresql://cti:cti@postgres:5432/cti
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_AUTH_USERNAME: neo4j
+      NEO4J_AUTH_PASSWORD: change-me
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  frontend:
+    build:
+      context: .
+      dockerfile: infrastructure/frontend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "3000:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+volumes:
+  redis_data:
+  postgres_data:
+  neo4j_data:
+

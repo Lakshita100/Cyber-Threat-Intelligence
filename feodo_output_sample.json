@@ -1,0 +1,215 @@
+[
+  {
+    "schema_version": "1.0",
+    "event_id": "40b14b70-41f0-4c00-b6c9-9e793f95d490",
+    "source": {
+      "name": "feodo_tracker",
+      "type": "clearweb",
+      "url": "https://feodotracker.abuse.ch/downloads/ipblocklist.json"
+    },
+    "collected_at": "2026-08-15T14:32:11.314325Z",
+    "record": {
+      "record_id": "feodo_162.243.103.246",
+      "title": "Feodo Tracker C2: 162.243.103.246",
+      "content_clean": "Malware: Emotet, Status: offline, Port: 8080, AS: DIGITALOCEAN-ASN (14061)",
+      "published_at": "2022-06-04 21:24:53",
+      "author": "abuse.ch",
+      "raw_metadata": {
+        "ip_address": "162.243.103.246",
+        "port": 8080,
+        "status": "offline",
+        "hostname": null,
+        "as_number": 14061,
+        "as_name": "DIGITALOCEAN-ASN",
+        "country": "US",
+        "first_seen": "2022-06-04 21:24:53",
+        "last_online": "2026-03-07",
+        "malware": "Emotet"
+      }
+    },
+    "indicators": [
+      {
+        "type": "ipv4",
+        "value": "162[.]243[.]103[.]246",
+        "confidence": 0.5,
+        "defanged": true
+      }
+    ],
+    "content_hash": "sha256:3b3f89b3fcf276a6498f774b6f2e2f6e800e4c38973eb39b5021ed7df4a7dfc0",
+    "collector_version": "0.1.0"
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "938d3d9c-b541-4929-91ec-ed74afd48df7",
+    "source": {
+      "name": "feodo_tracker",
+      "type": "clearweb",
+      "url": "https://feodotracker.abuse.ch/downloads/ipblocklist.json"
+    },
+    "collected_at": "2026-08-15T14:32:11.314325Z",
+    "record": {
+      "record_id": "feodo_50.16.16.211",
+      "title": "Feodo Tracker C2: 50.16.16.211",
+      "content_clean": "Malware: QakBot, Status: online, Port: 443, AS: AMAZON-AES (14618)",
+      "published_at": "2025-12-30 13:56:31",
+      "author": "abuse.ch",
+      "raw_metadata": {
+        "ip_address": "50.16.16.211",
+        "port": 443,
+        "status": "online",
+        "hostname": "ec2-50-16-16-211.compute-1.amazonaws.com",
+        "as_number": 14618,
+        "as_name": "AMAZON-AES",
+        "country": "US",
+        "first_seen": "2025-12-30 13:56:31",
+        "last_online": "2026-03-12",
+        "malware": "QakBot"
+      }
+    },
+    "indicators": [
+      {
+        "type": "ipv4",
+        "value": "50[.]16[.]16[.]211",
+        "confidence": 0.9,
+        "defanged": true
+      },
+      {
+        "type": "domain",
+        "value": "ec2-50-16-16-211[.]compute-1[.]amazonaws[.]com",
+        "confidence": 0.9,
+        "defanged": true
+      }
+    ],
+    "content_hash": "sha256:2a6bcf9078f37644fa5c8350ea4d4c9fed1bb9f8155bab66769ee7dca6a7a1a9",
+    "collector_version": "0.1.0"
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "6b286fe9-4e68-4b63-b6b7-558401fcd47c",
+    "source": {
+      "name": "feodo_tracker",
+      "type": "clearweb",
+      "url": "https://feodotracker.abuse.ch/downloads/ipblocklist.json"
+    },
+    "collected_at": "2026-08-15T14:32:11.314325Z",
+    "record": {
+      "record_id": "feodo_34.204.119.63",
+      "title": "Feodo Tracker C2: 34.204.119.63",
+      "content_clean": "Malware: QakBot, Status: offline, Port: 443, AS: AMAZON-AES (14618)",
+      "published_at": "2026-01-13 21:41:15",
+      "author": "abuse.ch",
+      "raw_metadata": {
+        "ip_address": "34.204.119.63",
+        "port": 443,
+        "status": "offline",
+        "hostname": "ec2-34-204-119-63.compute-1.amazonaws.com",
+        "as_number": 14618,
+        "as_name": "AMAZON-AES",
+        "country": "US",
+        "first_seen": "2026-01-13 21:41:15",
+        "last_online": "2026-03-01",
+        "malware": "QakBot"
+      }
+    },
+    "indicators": [
+      {
+        "type": "ipv4",
+        "value": "34[.]204[.]119[.]63",
+        "confidence": 0.5,
+        "defanged": true
+      },
+      {
+        "type": "domain",
+        "value": "ec2-34-204-119-63[.]compute-1[.]amazonaws[.]com",
+        "confidence": 0.5,
+        "defanged": true
+      }
+    ],
+    "content_hash": "sha256:cfc1630cbfb217dd270828a57dbab031bbfcc3ada5fe78ab4d6b43f7b3e639eb",
+    "collector_version": "0.1.0"
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "b8bff992-2efe-4b8b-9695-bec8a187e766",
+    "source": {
+      "name": "feodo_tracker",
+      "type": "clearweb",
+      "url": "https://feodotracker.abuse.ch/downloads/ipblocklist.json"
+    },
+    "collected_at": "2026-08-15T14:32:11.314325Z",
+    "record": {
+      "record_id": "feodo_178.62.3.223",
+      "title": "Feodo Tracker C2: 178.62.3.223",
+      "content_clean": "Malware: QakBot, Status: offline, Port: 443, AS: DIGITALOCEAN-ASN - DigitalOcean, LLC (14061)",
+      "published_at": "2026-02-17 05:41:23",
+      "author": "abuse.ch",
+      "raw_metadata": {
+        "ip_address": "178.62.3.223",
+        "port": 443,
+        "status": "offline",
+        "hostname": "box.nautadb.com",
+        "as_number": 14061,
+        "as_name": "DIGITALOCEAN-ASN - DigitalOcean, LLC",
+        "country": "GB",
+        "first_seen": "2026-02-17 05:41:23",
+        "last_online": "2026-02-18",
+        "malware": "QakBot"
+      }
+    },
+    "indicators": [
+      {
+        "type": "ipv4",
+        "value": "178[.]62[.]3[.]223",
+        "confidence": 0.5,
+        "defanged": true
+      },
+      {
+        "type": "domain",
+        "value": "box[.]nautadb[.]com",
+        "confidence": 0.5,
+        "defanged": true
+      }
+    ],
+    "content_hash": "sha256:076712cd5242fc9830027d6b77057d0ae318511aa06a3e355704891758d40915",
+    "collector_version": "0.1.0"
+  },
+  {
+    "schema_version": "1.0",
+    "event_id": "a76c798e-35a3-414e-9439-06a965b415d6",
+    "source": {
+      "name": "feodo_tracker",
+      "type": "clearweb",
+      "url": "https://feodotracker.abuse.ch/downloads/ipblocklist.json"
+    },
+    "collected_at": "2026-08-15T14:32:11.314325Z",
+    "record": {
+      "record_id": "feodo_27.133.154.218",
+      "title": "Feodo Tracker C2: 27.133.154.218",
+      "content_clean": "Malware: QakBot, Status: offline, Port: 443, AS: SAKURA-B SAKURA Internet Inc. (9370)",
+      "published_at": "2026-03-04 14:28:39",
+      "author": "abuse.ch",
+      "raw_metadata": {
+        "ip_address": "27.133.154.218",
+        "port": 443,
+        "status": "offline",
+        "hostname": null,
+        "as_number": 9370,
+        "as_name": "SAKURA-B SAKURA Internet Inc.",
+        "country": "JP",
+        "first_seen": "2026-03-04 14:28:39",
+        "last_online": "2026-03-05",
+        "malware": "QakBot"
+      }
+    },
+    "indicators": [
+      {
+        "type": "ipv4",
+        "value": "27[.]133[.]154[.]218",
+        "confidence": 0.5,
+        "defanged": true
+      }
+    ],
+    "content_hash": "sha256:3fcf2911491002fc294eac14d9ddb9b64a00952092c14dc788bb2f5281284a52",
+    "collector_version": "0.1.0"
+  }
+]

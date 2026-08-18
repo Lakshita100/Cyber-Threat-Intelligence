@@ -1,5 +1,35 @@
+
 targets.txt
 pgdata/
 .env
 __pycache__/
 *.pyc
+.venv/
+.env
+__pycache__/
+.pytest_cache/
+.coverage
+htmlcov/
+node_modules/
+dist/
+build/
+*.log
+data/raw/
+data/local/
+ai/
+
+# tooling caches
+.mypy_cache/
+.ruff_cache/
+*.tsbuildinfo
+
+# collector output artifacts
+articles.json
+
+# Accidental command-line fragments saved as files (e.g. `curl ... > -p`)
+# -- never commit these; they break checkout on Windows.
+/-p
+/-v
+/--add-host*
+/robin:*
+

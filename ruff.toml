@@ -1,0 +1,28 @@
+# Ruff configuration (deterministic across versions).
+# Ruff version is pinned in backend/requirements-dev.txt; this file makes the
+# rule set explicit so CI results do not depend on a Ruff release's default
+# rule changes (the 2026 Ruff 0.16 default-rule change is why this is pinned).
+#
+# Rules intentionally NOT enforced here:
+#   E501 (line length) - formatting concern; not enforced in CI (no formatter)
+#   TRY003 (long exception messages) - stylistic convention
+target-version = "py311"
+line-length = 100
+
+[lint]
+select = [
+    "E",    # pycodestyle errors
+    "F",    # pyflakes
+    "I",    # isort
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "C4",   # flake8-comprehensions
+    "SIM",  # flake8-simplify
+    "TRY",  # try/except idiom
+    "BLE",  # blind-except
+    "RUF",  # ruff-specific
+]
+ignore = ["E501", "TRY003"]
+
+[lint.isort]
+known-first-party = ["app", "backend", "collectors", "processing"]

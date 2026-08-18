@@ -1,0 +1,1 @@
+"""RSS / security-blog collector."""

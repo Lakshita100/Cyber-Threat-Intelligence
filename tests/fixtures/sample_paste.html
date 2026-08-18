@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Synthetic sample paste</title>
+  <meta name="author" content="synthetic-fixture">
+  <meta property="og:title" content="Synthetic sample paste">
+</head>
+<body>
+  <script type="text/javascript">
+    alert("this script must never execute");
+    var exfil_ip = "198.51.100.99";
+  </script>
+  <iframe src="http://attacker.invalid/track"></iframe>
+  <form action="http://attacker.invalid/submit">
+    <input type="text" name="c2">
+    <button type="submit">Send</button>
+  </form>
+  <div class="paste-content" onclick="evil()">
+    <h2>Synthetic sample paste</h2>
+    <p>Published 2026-08-12T10:30:00Z</p>
+    <p>Connection target: 203.0.113.7:4444</p>
+    <p>Malware sample md5: d41d8cd98f00b204e9800998ecf8427e</p>
+    <p>Link: http://example.com/payload.bin</p>
+    <p>Contact: ransom-team@example.com</p>
+    <p>CVE-2024-1234</p>
+    <p>Empty onion placeholder: none here.</p>
+  </div>
+</body>
+</html>
