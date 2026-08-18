@@ -5,6 +5,7 @@ from collectors.darknet_sources.config import DarknetSourcesSettings
 from collectors.darkweb.config import DarkwebSettings
 from collectors.feodo.config import FeodoSettings
 from collectors.otx.config import OtxSettings
+from collectors.rss.config import RssSettings
 
 from .config import IngestionSettings
 
@@ -14,6 +15,7 @@ feodo_settings = FeodoSettings()
 clearweb_settings = ClearwebSettings()
 otx_settings = OtxSettings()
 darkweb_settings = DarkwebSettings()
+rss_settings = RssSettings()
 
 celery_app = Celery(
     "cti",
@@ -28,6 +30,7 @@ celery_app = Celery(
         "collectors.clearweb.tasks",
         "collectors.otx.tasks",
         "collectors.darkweb.tasks",
+        "collectors.rss.tasks",
     ],
 )
 
@@ -72,6 +75,10 @@ celery_app.conf.update(
         "darkweb-collect": {
             "task": "collectors.darkweb.tasks.collect_darkweb",
             "schedule": darkweb_settings.schedule_interval_seconds,
+        },
+        "rss-collect": {
+            "task": "collectors.rss.tasks.collect_rss",
+            "schedule": rss_settings.schedule_interval_seconds,
         },
     },
     timezone="UTC",
