@@ -17,6 +17,7 @@ def list_threats(
     severity: str | None = None,
     indicator_type: str | None = None,
     source_name: str | None = None,
+    source_type: str | None = None,
     limit: int = Query(20, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ) -> dict:
@@ -24,6 +25,7 @@ def list_threats(
         severity=severity,
         indicator_type=indicator_type,
         source_name=source_name,
+        source_type=source_type,
         limit=limit,
         offset=offset,
     )

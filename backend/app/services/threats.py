@@ -26,6 +26,7 @@ class ThreatFeed:
         severity: str | None = None,
         indicator_type: str | None = None,
         source_name: str | None = None,
+        source_type: str | None = None,
         limit: int = 20,
         offset: int = 0,
     ) -> dict[str, Any]:
@@ -40,6 +41,9 @@ class ThreatFeed:
         if source_name:
             clauses.append("f.source_name = %s")
             params.append(source_name)
+        if source_type:
+            clauses.append("f.source_type = %s")
+            params.append(source_type)
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
 
         with psycopg.connect(self._dsn, row_factory=dict_row) as conn:

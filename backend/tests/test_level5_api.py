@@ -275,6 +275,20 @@ def test_threat_feed(monkeypatch):
     assert response.json()["count"] == 1
 
 
+def test_threat_feed_source_type_filter(monkeypatch):
+    captured: dict = {}
+
+    class Fake:
+        def list(self, **kwargs):
+            captured.update(kwargs)
+            return {"count": 1, "items": [_FINDING]}
+
+    monkeypatch.setattr(threats_api, "_feed", lambda: Fake())
+    response = TestClient(app).get("/threats", params={"source_type": "darknet"})
+    assert response.status_code == 200
+    assert captured["source_type"] == "darknet"
+
+
 def test_threat_detail(monkeypatch):
     monkeypatch.setattr(threats_api, "_feed", lambda: _fake_threat_feed())
     response = TestClient(app).get("/threats/evt-1", params={"source_name": "darknet_paste"})
@@ -395,12 +409,20 @@ def test_ai_ioc_explanation(monkeypatch):
 def test_global_search(monkeypatch):
     class Fake:
         def search(self, query, *, limit=10):
-            return {"query": query, "results": [{"type": "finding", "title": "x"}], "total": 1}
+            return {
+                "query": query,
+                "results": [
+                    {"type": "finding", "title": "9.9.9.9", "ioc": {"type": "ipv4", "value": "9.9.9.9"}}
+                ],
+                "total": 1,
+            }
 
     monkeypatch.setattr(search_api, "_search", lambda: Fake())
-    response = TestClient(app).get("/search", params={"q": "CVE"})
+    response = TestClient(app).get("/search", params={"q": "9.9.9.9"})
     assert response.status_code == 200
-    assert response.json()["total"] == 1
+    result = response.json()["results"][0]
+    assert result["ioc"]["type"] == "ipv4"
+    assert result["ioc"]["value"] == "9.9.9.9"
 
 
 def test_global_search_requires_query():

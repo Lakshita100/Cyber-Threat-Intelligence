@@ -33,6 +33,7 @@ class GlobalSearch:
                         "subtitle": f"{item['indicator_type']} · {item['source_name']} · {item['severity']}",
                         "ref": {"kind": "finding", "id": item["id"]},
                         "score": item.get("risk_score"),
+                        "ioc": {"type": item.get("indicator_type"), "value": item.get("indicator_value")},
                     }
                 )
             for article in knowledge.search(q):
