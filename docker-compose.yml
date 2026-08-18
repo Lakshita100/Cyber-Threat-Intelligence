@@ -1,3 +1,48 @@
+
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: darknet_postgres
+    environment:
+      POSTGRES_DB: darknet_intel
+      POSTGRES_USER: scraper_user
+      POSTGRES_PASSWORD: SecureScraperPassword123
+    ports:
+      - "5435:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - scraper_network
+
+  tor:
+    image: dperson/torproxy:latest
+    container_name: darknet_tor
+    ports:
+      - "9052:9050"
+    networks:
+      - scraper_network
+
+  scraper:
+    image: python:3.10-slim
+    container_name: darknet_scraper
+    volumes:
+      - .:/app
+    working_dir: /app
+    command: tail -f /dev/null
+    networks:
+      - scraper_network
+    depends_on:
+      - postgres
+      - tor
+
+volumes:
+  pgdata:
+
+networks:
+  scraper_network:
+    driver: bridge
 services:
   redis:
     image: redis:7-alpine
@@ -143,3 +188,4 @@ volumes:
   redis_data:
   postgres_data:
   neo4j_data:
+
