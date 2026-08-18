@@ -26,10 +26,3 @@ articles.json
 /-v
 /--add-host*
 /robin:*
-
-# OTX outputs
-otx_output.json
-collectors/otx/otx_output.json
-
-# Temporary debug files
-collectors/otx/test_env.py
