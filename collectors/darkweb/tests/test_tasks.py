@@ -16,7 +16,9 @@ def test_task_is_registered_on_shared_celery_app():
 @patch("collectors.darkweb.tasks.DarkwebCollector")
 def test_task_runs_collector_and_returns_count(collector_cls):
     collector_cls.return_value.run.return_value = 9
-    assert collect_darkweb.run() == 9
+    with patch("collectors.darkweb.tasks.DarkwebSettings") as settings_cls:
+        settings_cls.return_value.search_query = "test query"
+        assert collect_darkweb.run() == 9
     collector_cls.return_value.run.assert_called_once_with()
 
 
