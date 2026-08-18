@@ -2,10 +2,12 @@
 
 import structlog
 
+from collectors.common.utils import run_collector
 from collectors.darknet_paste.dedupe import RedisDeduplicator
 
 from .collector import FeodoCollector
 from .config import FeodoSettings
+from .errors import CollectorError
 
 try:
     from processing.ingestion.celery_app import celery_app
@@ -23,8 +25,17 @@ TASK_NAME_PREFIX = "collectors.feodo.tasks"
 def collect_feodo() -> int:
     """Fetch, deduplicate and publish Feodo Tracker C2 indicators."""
     settings = FeodoSettings()
+    if not settings.enabled:
+        logger.info("feodo_collect_skipped", reason="disabled")
+        return 0
     collector = FeodoCollector(settings, deduplicator=RedisDeduplicator(settings))
-    count = collector.run()
+    count = run_collector(
+        collector,
+        logger=logger,
+        task_name=collect_feodo.name,
+        collector_name=collector.name,
+        expected_error=CollectorError,
+    )
     logger.info("feodo_collect_run", processed=count)
     return count
 

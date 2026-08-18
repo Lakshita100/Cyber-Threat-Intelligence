@@ -2,8 +2,11 @@
 
 import structlog
 
+from collectors.common.utils import run_collector
+
 from .collector import DarkwebCollector
 from .config import DarkwebSettings
+from .errors import CollectorError
 
 try:
     from processing.ingestion.celery_app import celery_app
@@ -25,11 +28,20 @@ def collect_darkweb() -> int:
     the beat task.
     """
     settings = DarkwebSettings()
+    if not settings.enabled:
+        logger.info("darkweb_collect_skipped", reason="disabled")
+        return 0
     if not settings.search_query:
         logger.info("darkweb_collect_skipped", reason="no_search_query")
         return 0
     collector = DarkwebCollector(settings)
-    count = collector.run()
+    count = run_collector(
+        collector,
+        logger=logger,
+        task_name=collect_darkweb.name,
+        collector_name=collector.name,
+        expected_error=CollectorError,
+    )
     logger.info("darkweb_collect_run", processed=count)
     return count
 

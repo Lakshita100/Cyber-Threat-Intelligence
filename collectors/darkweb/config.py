@@ -12,6 +12,9 @@ class DarkwebSettings(BaseSettings):
 
     collector_version: str = "0.1.0"
 
+    #: Master switch; when false the beat task skips collection entirely.
+    enabled: bool = True
+
     tor_socks_url: str = "socks5h://tor:9050"
     tor_check_timeout_seconds: float = 5.0
 

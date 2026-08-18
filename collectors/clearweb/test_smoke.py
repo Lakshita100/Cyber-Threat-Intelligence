@@ -150,6 +150,23 @@ def test_collector_skips_duplicate_content():
     assert collector.publisher.publish.call_count == 1
 
 
+def test_collector_skips_duplicate_across_runs_with_shared_store():
+    shared = Deduplicator()
+    settings = ClearwebSettings(seed_urls=[TEST_URL])
+    first = ClearwebCollector(settings, deduplicator=shared)
+    first.fetcher = MagicMock()
+    first.fetcher.fetch.return_value = TEST_HTML
+    first.publisher = MagicMock()
+    second = ClearwebCollector(settings, deduplicator=shared)
+    second.fetcher = MagicMock()
+    second.fetcher.fetch.return_value = TEST_HTML
+    second.publisher = MagicMock()
+
+    assert len(first.collect()) == 1
+    assert second.collect() == []
+    second.publisher.publish.assert_not_called()
+
+
 def test_empty_input_returns_empty():
     assert ClearwebSanitizer().sanitize("") == ""
 

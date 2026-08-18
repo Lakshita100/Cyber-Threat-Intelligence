@@ -39,3 +39,23 @@ def test_task_skips_without_api_key(collector_cls):
         settings_cls.return_value.api_key = ""
         assert collect_otx.run() == 0
     collector_cls.assert_not_called()
+
+
+@patch("collectors.otx.tasks.OtxCollector")
+def test_task_skips_when_disabled(collector_cls):
+    with patch("collectors.otx.tasks.OtxSettings") as settings_cls:
+        settings_cls.return_value.enabled = False
+        settings_cls.return_value.api_key = "test-key"
+        assert collect_otx.run() == 0
+    collector_cls.assert_not_called()
+
+
+@patch("collectors.otx.tasks.OtxCollector")
+def test_task_isolates_collector_error(collector_cls):
+    from collectors.otx.errors import CollectorError
+
+    collector_cls.return_value.name = "otx"
+    collector_cls.return_value.run.side_effect = CollectorError("api down")
+    with patch("collectors.otx.tasks.OtxSettings") as settings_cls:
+        settings_cls.return_value.api_key = "test-key"
+        assert collect_otx.run() == 0

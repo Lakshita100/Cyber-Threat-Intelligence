@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Security Research Blog</title>
+    <link>https://blog.example.com/</link>
+    <description>Security research and threat analysis</description>
+    <item>
+      <title>CVE-2024-3094 Analysis</title>
+      <link>https://blog.example.com/2024/cve-2024-3094</link>
+      <guid>https://blog.example.com/2024/cve-2024-3094</guid>
+      <pubDate>Tue, 01 Aug 2026 10:00:00 +0000</pubDate>
+      <author>researcher@example.com</author>
+      <description>
+        &lt;p&gt;A backdoor in the latest release affects 192.168.1.100 and
+        evil.example.com.&lt;/p&gt;
+      </description>
+    </item>
+    <item>
+      <title>New Botnet C2 Infrastructure</title>
+      <link>https://blog.example.com/2024/botnet-c2</link>
+      <guid>https://blog.example.com/2024/botnet-c2</guid>
+      <pubDate>Wed, 02 Aug 2026 14:30:00 +0000</pubDate>
+      <description>
+        &lt;p&gt;C2 server at 185.130.5.66, malware hash
+        d41d8cd98f00b204e9800998ecf8427e&lt;/p&gt;
+      </description>
+    </item>
+  </channel>
+</rss>

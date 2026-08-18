@@ -14,6 +14,9 @@ class FeodoSettings(BaseSettings):
 
     collector_version: str = "0.1.0"
 
+    #: Master switch; when false the beat task skips collection entirely.
+    enabled: bool = True
+
     feed_url: str = FEODO_DEFAULT_FEED_URL
     request_timeout_seconds: float = 10.0
     max_retries: int = 3

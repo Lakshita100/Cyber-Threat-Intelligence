@@ -91,6 +91,20 @@ def test_collect_deduplicates_repeat_content():
     assert len(events) == 1
 
 
+def test_collect_skips_duplicate_across_runs_with_shared_store():
+    shared = Deduplicator()
+    publisher = FakePublisher()
+    settings = OtxSettings(_env_file=None, api_key="test-key")
+    first = OtxCollector(settings, deduplicator=shared, publisher=publisher)
+    second = OtxCollector(settings, deduplicator=shared, publisher=publisher)
+    first.fetch_pulses = lambda: [PULSE]
+    second.fetch_pulses = lambda: [PULSE]
+
+    assert len(first.collect()) == 1
+    assert second.collect() == []
+    assert len(publisher.published) == 1
+
+
 def test_events_conform_to_observation_event_schema():
     collector = _collector([PULSE])
     raw = collector.collect()[0].model_dump(mode="json")
