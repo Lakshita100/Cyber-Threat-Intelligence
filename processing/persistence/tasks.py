@@ -12,7 +12,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from processing.ingestion.celery_app import celery_app
 
-from .neo4j import Neo4jWriter
+from .graph import GraphWriter
 from .postgres import PostgresWriter
 
 logger = structlog.get_logger(__name__)
@@ -88,11 +88,12 @@ def _write_postgres(settings: PersistenceSettings, processed: dict, event_id: st
 
 
 def _write_neo4j(settings: PersistenceSettings, processed: dict, event_id: str) -> int:
-    writer = Neo4jWriter(
+    writer = GraphWriter(
         settings.neo4j_uri,
         auth=(settings.neo4j_username, settings.neo4j_password),
     )
     try:
+        writer.init_schema()
         written = writer.write(processed)
         logger.info("neo4j_write", event_id=event_id, findings=written)
         return written

@@ -13,6 +13,7 @@ import structlog
 
 from app.models.events import ObservationEvent
 
+from .attack import AttackMappingProvider
 from .nvd import NvdClient
 
 logger = structlog.get_logger(__name__)
@@ -82,6 +83,7 @@ class EnrichmentService:
         self._providers: list[EnrichmentProvider] = providers or [
             SourceReliabilityProvider(),
             CveMappingProvider(),
+            AttackMappingProvider(),
         ]
 
     def enrich_event(self, event: ObservationEvent) -> dict[str, Any]:
