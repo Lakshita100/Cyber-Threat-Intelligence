@@ -129,4 +129,6 @@ docker compose exec -T postgres psql -U postgres -f /provision.sql
 ```
 
 The script creates the `cti` role if missing, creates the `cti` database if
-missing, and fixes schema ownership. It is safe to re-run at any time.
+missing, and fixes schema ownership. It is safe to re-run at any time. The
+scripts auto-detect the superuser: fresh compose volumes name it `cti`, while
+pre-existing volumes may keep the default `postgres` role — both are tried.
