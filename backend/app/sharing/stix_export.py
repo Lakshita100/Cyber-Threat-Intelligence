@@ -8,6 +8,7 @@ turned off to emit one object per finding row.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Any
@@ -18,6 +19,9 @@ from app.services.findings import FindingsRepository
 
 from . import stix_mapping as mapping
 from .config import SharingSettings
+
+#: Cap on findings fetched to build one TAXII object page.
+_MAX_FETCH = 10_000
 
 
 class StixExporter:
@@ -50,6 +54,9 @@ class StixExporter:
         unique indicator. Per-event ``ObservedData``/``Report`` wrappers are
         always emitted and reference the objects of that event. When
         ``dedupe=False`` every finding row produces a full object set.
+
+        ``limit``/``offset`` are finding-row pagination, matching the read
+        API; TAXII object pagination is handled by :meth:`export_objects`.
         """
         rows = self._repository.list(
             limit=limit,
@@ -60,6 +67,37 @@ class StixExporter:
             event_id=event_id,
         )
         return self.bundle_from_rows(rows, dedupe=dedupe)
+
+    def export_objects(
+        self,
+        *,
+        severity: str | None = None,
+        indicator_type: str | None = None,
+        source_name: str | None = None,
+        event_id: str | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> tuple[list[dict[str, Any]], bool]:
+        """Return a page of STIX objects plus whether more remain.
+
+        Unlike :meth:`export_bundle`, pagination here is over the *objects*
+        of the export (TAXII semantics): the full filtered finding set is
+        mapped, then ``limit`` objects starting at ``offset`` are returned.
+        Object order is deterministic (deduped ids) so cursors are stable.
+        """
+        rows = self._repository.list(
+            limit=_MAX_FETCH,
+            offset=0,
+            severity=severity,
+            indicator_type=indicator_type,
+            source_name=source_name,
+            event_id=event_id,
+        )
+        bundle = self.bundle_from_rows(rows, dedupe=True)
+        all_objects = json.loads(bundle.serialize()).get("objects", [])
+        page = all_objects[offset : offset + limit]
+        more = offset + limit < len(all_objects)
+        return page, more
 
     def bundle_from_rows(
         self,

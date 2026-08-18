@@ -22,8 +22,8 @@ class SharingSettings(BaseSettings):
     identity_description: str = "Open-source intelligence platform sharing STIX 2.1"
     identity_class: str = "organization"
 
-    #: TAXII 2.1 API root path (without trailing version segment).
-    api_root_path: str = "/taxii/"
+    #: TAXII 2.1 API root path (must differ from the discovery path ``/taxii/``).
+    api_root_path: str = "/osint-cti/"
     api_root_title: str = "OSINT CTI Platform TAXII"
     api_root_description: str = "Primary TAXII 2.1 API root"
     max_content_length: int = 10_000_000

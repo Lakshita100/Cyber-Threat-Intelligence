@@ -1,5 +1,7 @@
 """Tests for the TAXII 2.1 server endpoints."""
 
+import json
+
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -20,7 +22,8 @@ def test_discovery():
     body = response.json()
     assert body["title"] == default_settings.identity_name
     assert "taxii-2.1" in body["versions"]
-    assert default_settings.api_root_path.rstrip("/") in body["api_roots"]
+    assert default_settings.api_root_path in body["api_roots"]
+    assert body["default"] == default_settings.api_root_path
 
 
 def test_discovery_requires_auth_when_configured(monkeypatch):
@@ -36,7 +39,7 @@ def test_discovery_requires_auth_when_configured(monkeypatch):
 def test_api_root_info():
     client = TestClient(app)
     api_root = default_settings.api_root_path.strip("/")
-    response = client.get(f"/taxii/{api_root}/")
+    response = client.get(f"/{api_root}/")
     assert response.status_code == 200
     body = response.json()
     assert "taxii-2.1" in body["versions"]
@@ -51,7 +54,7 @@ def test_api_root_unknown_returns_404():
 def test_list_collections():
     client = TestClient(app)
     api_root = default_settings.api_root_path.strip("/")
-    response = client.get(f"/taxii/{api_root}/collections/")
+    response = client.get(f"/{api_root}/collections/")
     assert response.status_code == 200
     collections = response.json()["collections"]
     assert len(collections) == 1
@@ -65,7 +68,7 @@ def test_get_collection():
     client = TestClient(app)
     api_root = default_settings.api_root_path.strip("/")
     response = client.get(
-        f"/taxii/{api_root}/collections/{default_settings.collection_id}/"
+        f"/{api_root}/collections/{default_settings.collection_id}/"
     )
     assert response.status_code == 200
     assert response.json()["id"] == default_settings.collection_id
@@ -74,7 +77,7 @@ def test_get_collection():
 def test_get_collection_unknown_returns_404():
     client = TestClient(app)
     api_root = default_settings.api_root_path.strip("/")
-    assert client.get(f"/taxii/{api_root}/collections/nope/").status_code == 404
+    assert client.get(f"/{api_root}/collections/nope/").status_code == 404
 
 
 def test_get_objects_calls_exporter(monkeypatch):
@@ -84,19 +87,18 @@ def test_get_objects_calls_exporter(monkeypatch):
     captured = {}
 
     class FakeExporter:
-        def export_bundle(self, **kwargs):
+        def export_objects(self, **kwargs):
             captured.update(kwargs)
-            return _stub_bundle()
+            return _stub_objects(1), False
 
     monkeypatch.setattr(taxii_server, "_exporter", lambda repo: FakeExporter())
 
     response = client.get(
-        f"/taxii/{api_root}/collections/{default_settings.collection_id}/objects/"
+        f"/{api_root}/collections/{default_settings.collection_id}/objects/"
     )
     assert response.status_code == 200
     assert captured["limit"] == 100
     assert captured["offset"] == 0
-    assert captured["dedupe"] is True
     assert captured["severity"] is None
     body = response.json()
     assert len(body["objects"]) == 1
@@ -111,19 +113,19 @@ def test_get_objects_applies_filters(monkeypatch):
     captured = {}
 
     class FakeExporter:
-        def export_bundle(self, **kwargs):
+        def export_objects(self, **kwargs):
             captured.update(kwargs)
-            return _stub_bundle()
+            return _stub_objects(1), False
 
     monkeypatch.setattr(taxii_server, "_exporter", lambda repo: FakeExporter())
 
     response = client.get(
-        f"/taxii/{api_root}/collections/{default_settings.collection_id}/objects/",
+        f"/{api_root}/collections/{default_settings.collection_id}/objects/",
         params={
-            "severity": "high",
-            "indicator_type": "ipv4",
-            "source_name": "otx",
-            "event_id": "evt-1",
+            "match[severity]": "high",
+            "match[indicator_type]": "ipv4",
+            "match[source_name]": "otx",
+            "match[event_id]": "evt-1",
             "limit": 25,
         },
     )
@@ -142,22 +144,22 @@ def test_get_objects_pagination_cursor(monkeypatch):
     captured = {}
 
     class FakeExporter:
-        def export_bundle(self, **kwargs):
+        def export_objects(self, **kwargs):
             captured.update(kwargs)
-            return _stub_bundle(10)
+            return _stub_objects(10), True
 
     monkeypatch.setattr(taxii_server, "_exporter", lambda repo: FakeExporter())
 
     response = client.get(
-        f"/taxii/{api_root}/collections/{default_settings.collection_id}/objects/",
+        f"/{api_root}/collections/{default_settings.collection_id}/objects/",
         params={"limit": 10},
     )
     assert response.status_code == 200
     assert response.json()["more"] is not None
 
     next_response = client.get(
-        f"/taxii/{api_root}/collections/{default_settings.collection_id}/objects/",
-        params={"limit": 10, "cursor": response.json()["more"]},
+        f"/{api_root}/collections/{default_settings.collection_id}/objects/",
+        params={"limit": 10, "next": response.json()["more"]},
     )
     assert next_response.status_code == 200
     assert captured["offset"] == 10
@@ -167,8 +169,8 @@ def test_get_objects_invalid_cursor(monkeypatch):
     client = TestClient(app)
     api_root = default_settings.api_root_path.strip("/")
     response = client.get(
-        f"/taxii/{api_root}/collections/{default_settings.collection_id}/objects/",
-        params={"cursor": "not-a-cursor"},
+        f"/{api_root}/collections/{default_settings.collection_id}/objects/",
+        params={"next": "not-a-cursor"},
     )
     assert response.status_code == 400
 
@@ -177,7 +179,7 @@ def test_get_objects_unknown_collection(monkeypatch):
     client = TestClient(app)
     api_root = default_settings.api_root_path.strip("/")
     response = client.get(
-        f"/taxii/{api_root}/collections/nope/objects/",
+        f"/{api_root}/collections/nope/objects/",
     )
     assert response.status_code == 404
 
@@ -187,13 +189,13 @@ def test_get_manifest(monkeypatch):
     api_root = default_settings.api_root_path.strip("/")
 
     class FakeExporter:
-        def export_bundle(self, **kwargs):
-            return _stub_bundle(2)
+        def export_objects(self, **kwargs):
+            return _stub_objects(2), False
 
     monkeypatch.setattr(taxii_server, "_exporter", lambda repo: FakeExporter())
 
     response = client.get(
-        f"/taxii/{api_root}/collections/{default_settings.collection_id}/manifest/"
+        f"/{api_root}/collections/{default_settings.collection_id}/manifest/"
     )
     assert response.status_code == 200
     body = response.json()
@@ -203,24 +205,22 @@ def test_get_manifest(monkeypatch):
     assert item["media_type"].startswith("application/stix+json")
 
 
-def _stub_bundle(count: int = 1):
+def _stub_objects(count: int = 1):
     import uuid
 
     import stix2
 
     objects = []
     for i in range(count):
-        objects.append(
-            stix2.Indicator(
-                id=f"indicator--{uuid.uuid5(uuid.NAMESPACE_URL, f'ind-{i}')}",
-                name=f"ind-{i}",
-                pattern="[ipv4-addr:value = '1.2.3.4']",
-                pattern_type="stix",
-                valid_from="2026-01-01T00:00:00Z",
-            )
+        indicator = stix2.Indicator(
+            id=f"indicator--{uuid.uuid5(uuid.NAMESPACE_URL, f'ind-{i}')}",
+            name=f"ind-{i}",
+            pattern="[ipv4-addr:value = '1.2.3.4']",
+            pattern_type="stix",
+            valid_from="2026-01-01T00:00:00Z",
         )
-    bundle = stix2.Bundle(objects=objects)
-    return bundle
+        objects.append(json.loads(indicator.serialize()))
+    return objects
 
 
 def test_settings_defaults():

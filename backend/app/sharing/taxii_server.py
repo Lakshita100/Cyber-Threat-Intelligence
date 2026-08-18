@@ -2,11 +2,14 @@
 
 Implements the TAXII 2.1 read surface on FastAPI:
 - discovery: ``GET /taxii/``
-- api root: ``GET /taxii/{api_root}/``
-- collections: ``GET /taxii/{api_root}/collections/`` and
-  ``GET /taxii/{api_root}/collections/{id}/``
-- objects: ``GET /taxii/{api_root}/collections/{id}/objects/``
-- manifest: ``GET /taxii/{api_root}/collections/{id}/manifest/``
+- api root: ``GET /{api_root}/``
+- collections: ``GET /{api_root}/collections/`` and
+  ``GET /{api_root}/collections/{id}/``
+- objects: ``GET /{api_root}/collections/{id}/objects/``
+- manifest: ``GET /{api_root}/collections/{id}/manifest/``
+
+Discovery is served at ``/taxii/`` while the api root lives at
+``{api_root_path}`` (default ``/osint-cti/``), matching the TAXII 2.1 layout.
 
 Optional shared API-key auth (``TAXII_API_KEY``) via ``Authorization:
 Bearer <key>``; when the key is empty no auth is enforced, matching the
@@ -16,7 +19,6 @@ platform-wide known limitation. The server is a thin, read-only facade over
 
 from __future__ import annotations
 
-import json
 from base64 import b64decode, b64encode
 from typing import Any
 
@@ -32,7 +34,8 @@ from .stix_export import StixExporter
 TAXII_MEDIA_TYPE = "application/taxii+json;version=2.1"
 STIX_MEDIA_TYPE = "application/stix+json;version=2.1"
 
-router = APIRouter(prefix="/taxii", tags=["taxii"])
+discovery_router = APIRouter(prefix="/taxii", tags=["taxii-discovery"])
+router = APIRouter(tags=["taxii-api-root"])
 
 _FINDING_FILTERS = ("severity", "indicator_type", "source_name", "event_id")
 
@@ -76,7 +79,7 @@ def _require_auth(settings: SharingSettings, authorization: str | None) -> None:
         raise HTTPException(status_code=401, detail="invalid credentials")
 
 
-@router.get(
+@discovery_router.get(
     "",
     response_class=JSONResponse,
     responses={
@@ -88,8 +91,28 @@ def discovery(
     authorization: str | None = Header(default=None),
 ) -> JSONResponse:
     """TAXII 2.1 discovery endpoint."""
+    return _discovery_payload(authorization)
+
+
+@discovery_router.get(
+    "/",
+    response_class=JSONResponse,
+    include_in_schema=False,
+    responses={
+        200: {"content": {TAXII_MEDIA_TYPE: {}}},
+        401: {"description": "authentication required"},
+    },
+)
+def discovery_slash(
+    authorization: str | None = Header(default=None),
+) -> JSONResponse:
+    """TAXII 2.1 discovery endpoint (trailing-slash form)."""
+    return _discovery_payload(authorization)
+
+
+def _discovery_payload(authorization: str | None) -> JSONResponse:
     _require_auth(default_settings, authorization)
-    root = default_settings.api_root_path.rstrip("/")
+    root = default_settings.api_root_path
     payload: dict[str, Any] = {
         "title": default_settings.identity_name,
         "description": default_settings.identity_description,
@@ -166,40 +189,39 @@ def get_objects(
     api_root: str,
     collection_id: str,
     limit: int = Query(100, ge=1, le=1000),
-    cursor: str | None = Query(default=None),
+    next: str | None = Query(default=None),
     added_after: str | None = Query(default=None),
-    severity: str | None = Query(default=None),
-    indicator_type: str | None = Query(default=None),
-    source_name: str | None = Query(default=None),
-    event_id: str | None = Query(default=None),
+    match_severity: str | None = Query(default=None, alias="match[severity]"),
+    match_indicator_type: str | None = Query(default=None, alias="match[indicator_type]"),
+    match_source_name: str | None = Query(default=None, alias="match[source_name]"),
+    match_event_id: str | None = Query(default=None, alias="match[event_id]"),
     authorization: str | None = Header(default=None),
 ) -> JSONResponse:
     """Return a STIX bundle of objects in the collection.
 
-    Supports TAXII pagination (``limit``/``cursor``) plus the platform's
-    findings filters passed through as query parameters.
+    Follows the TAXII 2.1 Get Objects endpoint: ``match[...]`` filters,
+    ``added_after`` and ``limit``/``next`` pagination. ``next`` is a base64
+    object offset produced by :meth:`app.sharing.stix_export.StixExporter.
+    export_objects`; the ``more``/``next`` handshake keeps object paging
+    stable across requests.
     """
     _require_auth(default_settings, authorization)
     if not _is_valid_api_root(api_root) or collection_id != default_settings.collection_id:
         raise HTTPException(status_code=404, detail="unknown collection")
 
-    offset = _cursor_offset(cursor)
+    offset = _cursor_offset(next)
     exporter = _exporter(_repository())
-    bundle = exporter.export_bundle(
-        severity=severity,
-        indicator_type=indicator_type,
-        source_name=source_name,
-        event_id=event_id,
+    objects, more = exporter.export_objects(
+        severity=match_severity,
+        indicator_type=match_indicator_type,
+        source_name=match_source_name,
+        event_id=match_event_id,
         limit=limit,
         offset=offset,
-        dedupe=True,
     )
-    parsed = json.loads(bundle.serialize())
-    objects = parsed.get("objects", [])
-    more = _cursor_for(offset + limit) if len(objects) == limit else None
-    payload = {"objects": objects, "more": more}
+    payload = {"objects": objects, "more": _cursor_for(offset + limit) if more else None}
 
-    return JSONResponse(content=payload, media_type=STIX_MEDIA_TYPE)
+    return JSONResponse(content=payload, media_type=TAXII_MEDIA_TYPE)
 
 
 @router.get(
@@ -211,7 +233,8 @@ def get_manifest(
     api_root: str,
     collection_id: str,
     limit: int = Query(100, ge=1, le=1000),
-    cursor: str | None = Query(default=None),
+    next: str | None = Query(default=None),
+    added_after: str | None = Query(default=None),
     authorization: str | None = Header(default=None),
 ) -> JSONResponse:
     """Return the manifest (id/date/version/type) of objects in the collection."""
@@ -219,14 +242,12 @@ def get_manifest(
     if not _is_valid_api_root(api_root) or collection_id != default_settings.collection_id:
         raise HTTPException(status_code=404, detail="unknown collection")
 
-    offset = _cursor_offset(cursor)
+    offset = _cursor_offset(next)
     exporter = _exporter(_repository())
-    bundle = exporter.export_bundle(
+    objects, more = exporter.export_objects(
         limit=limit,
         offset=offset,
-        dedupe=True,
     )
-    objects = json.loads(bundle.serialize()).get("objects", [])
 
     manifest = []
     for obj in objects:
@@ -241,14 +262,15 @@ def get_manifest(
             item["type"] = obj_type
         manifest.append(item)
 
-    more = _cursor_for(offset + limit) if len(manifest) == limit else None
     return JSONResponse(
-        content={"objects": manifest, "more": more},
+        content={"objects": manifest, "more": _cursor_for(offset + limit) if more else None},
         media_type=TAXII_MEDIA_TYPE,
     )
 
 
 def _is_valid_api_root(api_root: str) -> bool:
+    if api_root == "taxii":
+        return False
     return api_root == default_settings.api_root_path.strip("/")
 
 
@@ -271,4 +293,9 @@ def _first_date(obj: dict[str, Any]) -> str:
     return ""
 
 
-__all__ = ["STIX_MEDIA_TYPE", "TAXII_MEDIA_TYPE", "router"]
+__all__ = [
+    "STIX_MEDIA_TYPE",
+    "TAXII_MEDIA_TYPE",
+    "discovery_router",
+    "router",
+]
