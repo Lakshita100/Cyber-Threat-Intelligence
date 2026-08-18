@@ -1,0 +1,5 @@
+targets.txt
+pgdata/
+.env
+__pycache__/
+*.pyc
