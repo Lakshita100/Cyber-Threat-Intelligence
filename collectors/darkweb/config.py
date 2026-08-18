@@ -35,3 +35,5 @@ class DarkwebSettings(BaseSettings):
     search_max_workers: int = 4
     max_search_results: int = 50
     max_scrape_urls: int = 10
+    #: How often Celery Beat runs this collector.
+    schedule_interval_seconds: float = 86400.0

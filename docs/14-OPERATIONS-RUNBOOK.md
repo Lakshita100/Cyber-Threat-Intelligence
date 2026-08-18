@@ -111,3 +111,22 @@ last bumped to vite 6.4.3 (previous 5.4.x had high-severity dev-server CVEs).
 - **Health check re-activated a disabled source**: fixed in
   `health_check_source` (skips DISABLED/BLOCKED). Verify statuses via
   `GET /sources`.
+
+## 9. Provisioning the cti role/database
+
+The compose file expects a `cti` superuser-equivalent role owning the `cti`
+database (`postgresql://cti:cti@postgres:5432/cti`). Fresh volumes get this
+from `POSTGRES_USER`/`POSTGRES_DB`, but pre-existing volumes may still hold the
+default `postgres` superuser, which makes the postgres healthcheck
+(`pg_isready -U cti -d cti`) fail. Both states converge with an idempotent
+script:
+
+```text
+docker compose exec -T postgres psql -U postgres -f /provision.sql
+# or:
+./scripts/provision-postgres.ps1        # Windows
+./scripts/provision-postgres.sh         # Linux/macOS
+```
+
+The script creates the `cti` role if missing, creates the `cti` database if
+missing, and fixes schema ownership. It is safe to re-run at any time.

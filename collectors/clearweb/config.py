@@ -14,6 +14,9 @@ class ClearwebSettings(BaseSettings):
     redis_host: str = "redis"
     redis_port: int = 6379
     redis_queue: str = "cti:ingestion:events"
+    redis_dedup_key: str = "cti:dedup:clearweb_hashes"
+    redis_connect_timeout_seconds: float = 5.0
+    redis_timeout_seconds: float = 30.0
 
     request_timeout_seconds: float = 30.0
     max_response_size_bytes: int = 5_000_000
@@ -21,3 +24,5 @@ class ClearwebSettings(BaseSettings):
     retry_backoff_seconds: float = 2.0
 
     seed_urls: list[str] = []
+    #: How often Celery Beat runs this collector.
+    schedule_interval_seconds: float = 1800.0

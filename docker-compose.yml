@@ -21,6 +21,7 @@ services:
       POSTGRES_PASSWORD: cti
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/postgres/provision.sql:/provision.sql:ro
     ports:
       - "5432:5432"
     healthcheck:
@@ -69,6 +70,16 @@ services:
       INGESTION_REDIS_HOST: redis
       POSTGRES_URL: postgresql://cti:cti@postgres:5432/cti
       DARKNET_SOURCES_POSTGRES_URL: postgresql://cti:cti@postgres:5432/cti
+      DARKNET_SOURCES_SEED_URLS: '${DARKNET_SOURCES_SEED_URLS:-[]}'
+      DARKNET_SOURCES_AUTO_ACTIVATE_SEED_SOURCES: '${DARKNET_SOURCES_AUTO_ACTIVATE_SEED_SOURCES:-false}'
+      CLEARWEB_SEED_URLS: '${CLEARWEB_SEED_URLS:-[]}'
+      OTX_API_KEY: '${OTX_API_KEY:-}'
+      DARKWEB_SEARCH_QUERY: '${DARKWEB_SEARCH_QUERY:-}'
+      FEODO_FEED_URL: '${FEODO_FEED_URL:-https://feodotracker.abuse.ch/downloads/ipblocklist.json}'
+      CLEARWEB_SCHEDULE_INTERVAL_SECONDS: '${CLEARWEB_SCHEDULE_INTERVAL_SECONDS:-1800}'
+      OTX_SCHEDULE_INTERVAL_SECONDS: '${OTX_SCHEDULE_INTERVAL_SECONDS:-3600}'
+      FEODO_SCHEDULE_INTERVAL_SECONDS: '${FEODO_SCHEDULE_INTERVAL_SECONDS:-3600}'
+      DARKWEB_SCHEDULE_INTERVAL_SECONDS: '${DARKWEB_SCHEDULE_INTERVAL_SECONDS:-86400}'
       NEO4J_URI: bolt://neo4j:7687
       NEO4J_AUTH_USERNAME: neo4j
       NEO4J_AUTH_PASSWORD: change-me
