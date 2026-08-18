@@ -6,7 +6,7 @@ Techniques are mapped ONLY when there is evidence:
    id (``T1059.001``). Resolved against a versioned MITRE ATT&CK Enterprise
    catalog (``attack_data/techniques.json``).
 2. Documented CVE mapping table — a public, documented CVE -> technique
-   association (see ``docs/07-LEVEL3-ATTACK.md``).
+   association (see ``docs/16-LEVEL3-ATTACK.md``).
 
 An indicator alone never produces a technique mapping. The provider degrades
 gracefully: a missing/unreadable catalog yields no mapping, never a failure.
@@ -34,7 +34,7 @@ _TECHNIQUE_PATTERN = re.compile(r"\bT\d{4}(?:\.\d{3})?\b")
 _CONTENT_MENTION_CONFIDENCE = 0.6
 
 # Documented CVE -> technique associations. Each entry references a public
-# attribution; see docs/07-LEVEL3-ATTACK.md for the source of each row.
+# attribution; see docs/16-LEVEL3-ATTACK.md for the source of each row.
 _CVE_TECHNIQUE_MAPPINGS: dict[str, dict[str, Any]] = {
     "CVE-2024-3094": {
         "technique_id": "T1195.001",

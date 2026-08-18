@@ -2,7 +2,7 @@
 
 Correlation is computed on demand from the Neo4j graph (relationships) and
 PostgreSQL (findings). Every correlation carries explainable reasons; there is
-no black-box score. See ``docs/06-LEVEL3-CORRELATION.md``.
+no black-box score. See ``docs/15-LEVEL3-CORRELATION.md``.
 """
 
 from datetime import datetime

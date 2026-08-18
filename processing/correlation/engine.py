@@ -6,7 +6,7 @@ there is no opaque scoring. Scores are capped at 1.0. Correlation is computed
 on demand; the graph is the source of truth for relationships and PostgreSQL
 supplies the persisted findings.
 
-Score contributions (see ``docs/06-LEVEL3-CORRELATION.md``):
+Score contributions (see ``docs/15-LEVEL3-CORRELATION.md``):
 
 - ``shared_indicator``    0.50  the exact indicator value in another finding
 - ``same_vulnerability``  0.15  both map to the same CVE (NVD-backed)

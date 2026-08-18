@@ -98,7 +98,7 @@ Every relationship carries:
 - `ObservationEvent` confidence is the event-level reliability from the
   enrichment `source_reliability` stage.
 - Correlation confidence is explained per-evidence (`reasons`), never a
-  black-box number (see `docs/06-LEVEL3-CORRELATION.md`).
+  black-box number (see `docs/15-LEVEL3-CORRELATION.md`).
 
 ## 6. Timestamps
 
