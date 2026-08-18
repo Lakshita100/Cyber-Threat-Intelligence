@@ -130,6 +130,11 @@ DARKNET_SOURCES_TEST_DATABASE_URL=postgresql://cti:cti@localhost:5432/cti \
 # lint / type-check
 ruff check backend processing collectors
 mypy -p app -p collectors -p processing
+
+# frontend build + unit tests (Vitest + React Testing Library)
+cd frontend
+npm run build
+npm test
 ```
 
 Security scans: `pip-audit -r backend/requirements.txt` and
