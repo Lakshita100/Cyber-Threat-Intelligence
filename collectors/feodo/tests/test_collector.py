@@ -107,6 +107,23 @@ def test_collect_deduplicates_repeat_records():
     assert len(events) == 1
 
 
+def test_collect_skips_duplicate_across_runs_with_shared_store():
+    shared = Deduplicator()
+    publisher = FakePublisher()
+    first = FeodoCollector(
+        FeodoSettings(_env_file=None), deduplicator=shared, publisher=publisher
+    )
+    second = FeodoCollector(
+        FeodoSettings(_env_file=None), deduplicator=shared, publisher=publisher
+    )
+    first.fetch_feed = lambda: [FEED_RECORD]
+    second.fetch_feed = lambda: [FEED_RECORD]
+
+    assert len(first.collect()) == 1
+    assert second.collect() == []
+    assert len(publisher.published) == 1
+
+
 def test_fetch_feed_rejects_non_list_payload(monkeypatch):
     collector = _collector()
 

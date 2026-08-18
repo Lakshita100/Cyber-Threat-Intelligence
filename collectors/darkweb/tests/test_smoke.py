@@ -229,6 +229,29 @@ def test_collector_skips_duplicate_content():
     assert collector.publisher.publish.call_count == 1
 
 
+def test_collector_skips_duplicate_across_runs_with_shared_store():
+    shared = Deduplicator()
+    settings = DarkwebSettings(search_query="test query")
+    first = DarkwebCollector(settings, deduplicator=shared)
+    first._ensure_tor = MagicMock()
+    first.search_client.search = MagicMock(
+        return_value=[SearchResult(link="http://abc.onion/page1", engine="eng")]
+    )
+    first.fetcher.fetch = MagicMock(return_value=PAGE_HTML)
+    first.publisher = MagicMock()
+    second = DarkwebCollector(settings, deduplicator=shared)
+    second._ensure_tor = MagicMock()
+    second.search_client.search = MagicMock(
+        return_value=[SearchResult(link="http://abc.onion/page1", engine="eng")]
+    )
+    second.fetcher.fetch = MagicMock(return_value=PAGE_HTML)
+    second.publisher = MagicMock()
+
+    assert len(first.collect()) == 1
+    assert second.collect() == []
+    second.publisher.publish.assert_not_called()
+
+
 def test_collector_propagates_tor_unavailable():
     settings = DarkwebSettings(search_query="test query")
     collector = DarkwebCollector(settings, deduplicator=Deduplicator())
