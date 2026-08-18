@@ -1,18 +1,18 @@
 from datetime import UTC, datetime
+from pathlib import Path
 
 import feedparser
 
 from collectors.rss.models import ArticleRecord
 from collectors.rss.parser import RssParser
 
-FIXTURE_DIR = __file__.rsplit("\\", 1)[0] + "\\fixtures"
+FIXTURE_DIR = Path(__file__).parent / "fixtures"
 
 _parser = RssParser()
 
 
 def _feed(name: str):
-    with open(f"{FIXTURE_DIR}\\{name}", encoding="utf-8") as fh:
-        return feedparser.parse(fh.read())
+    return feedparser.parse((FIXTURE_DIR / name).read_text(encoding="utf-8"))
 
 
 def test_parse_extracts_entries():

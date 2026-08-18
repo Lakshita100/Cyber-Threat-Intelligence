@@ -1,3 +1,4 @@
+from pathlib import Path
 from unittest.mock import MagicMock
 
 from app.models.events import Indicator, ObservationEvent
@@ -6,14 +7,13 @@ from collectors.rss.collector import RssCollector
 from collectors.rss.config import RssSettings
 from collectors.rss.errors import FetchError
 
-FIXTURE_DIR = __file__.rsplit("\\", 1)[0] + "\\fixtures"
+FIXTURE_DIR = Path(__file__).parent / "fixtures"
 
 FEED_URL = "https://blog.example.com/rss"
 
 
 def _fixture_xml(name="test_feed.xml") -> str:
-    with open(f"{FIXTURE_DIR}\\{name}", encoding="utf-8") as fh:
-        return fh.read()
+    return (FIXTURE_DIR / name).read_text(encoding="utf-8")
 
 
 class FakePublisher:

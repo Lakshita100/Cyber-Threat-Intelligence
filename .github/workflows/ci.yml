@@ -57,6 +57,7 @@ jobs:
       - run: pytest collectors/clearweb
       - run: pytest collectors/otx/tests
       - run: pytest collectors/darkweb/tests
+      - run: pytest collectors/darknet_forum/tests
       - run: pytest collectors/rss/tests
       - run: DARKNET_SOURCES_TEST_DATABASE_URL=postgresql://cti:cti@localhost:5432/cti pytest collectors/darknet_sources/tests
       - run: INGESTION_REDIS_HOST=localhost pytest processing/ingestion/tests
