@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
+import TopBar from "./TopBar";
 
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: "▦" },
@@ -40,9 +41,12 @@ export default function AppShell() {
           ))}
         </nav>
       </aside>
-      <main className="main">
-        <Outlet />
-      </main>
+      <div className="shell-main">
+        <TopBar />
+        <main className="main">
+          <Outlet />
+        </main>
+      </div>
     </div>
   );
 }

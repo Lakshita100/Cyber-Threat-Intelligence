@@ -310,6 +310,7 @@ export interface SearchResult {
   subtitle: string;
   ref: { kind: string; id: number | string };
   score: number | null;
+  ioc?: { type?: string; value?: string };
 }
 
 export interface GlobalSearchPage {
@@ -426,7 +427,7 @@ export function fetchIocDetail(type: string, value: string): Promise<IocDetail> 
 }
 
 export function fetchThreats(
-  params: { severity?: string; source_type?: string; limit?: number; offset?: number } = {},
+  params: { severity?: string; source_type?: string; source_name?: string; limit?: number; offset?: number } = {},
 ): Promise<ThreatFeedPage> {
   return request<ThreatFeedPage>(`/threats${queryString(params)}`);
 }
@@ -550,6 +551,20 @@ export function fetchCollectors(): Promise<CollectorInfo[]> {
   return request<CollectorInfo[]>("/settings/collectors");
 }
 
+export interface DataSource {
+  id: string;
+  name: string;
+  source_type: string | null;
+  status: string;
+  url: string | null;
+  created_at: string | null;
+  last_seen_at?: string | null;
+}
+
+export function fetchDataSources(): Promise<DataSource[]> {
+  return request<DataSource[]>("/sources");
+}
+
 export function fetchGraphNeighbors(
   entityType: string,
   entityId: string,
@@ -561,6 +576,28 @@ export function fetchGraphNeighbors(
 
 export function fetchFindingRelations(findingId: number): Promise<{ relations: unknown[]; derived: unknown[] }> {
   return request(`/findings/${findingId}/related`);
+}
+
+export interface IocCorrelation {
+  indicator: { type: string; value: string };
+  observing_events: Array<{
+    event_id: string;
+    source_name: string | null;
+    collected_at: string | null;
+    severity: string | null;
+    shared_indicators: string[];
+    reasons: Array<{ code: string; label: string; evidence: string; contribution: number }>;
+  }>;
+  sources: string[];
+  techniques: Array<{ technique_id: string; name?: string | null }>;
+  vulnerabilities: string[];
+  distinct_sources: number;
+}
+
+export function fetchIocCorrelation(type: string, value: string): Promise<IocCorrelation> {
+  return request<IocCorrelation>(
+    `/correlations/indicators/${encodeURIComponent(type)}/${encodeURIComponent(value)}`,
+  );
 }
 
 export const SEVERITIES = ["critical", "high", "medium", "low", "info", "none"] as const;

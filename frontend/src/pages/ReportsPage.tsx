@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Report, fetchReportCsv, fetchReports, generateReport } from "../api";
 import { Card } from "../components/Card";
 import { PageHeader } from "../components/PageHeader";
@@ -13,6 +14,7 @@ export default function ReportsPage() {
   const [generating, setGenerating] = useState(false);
   const [selected, setSelected] = useState<Report | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [params] = useSearchParams();
 
   const load = useCallback(async () => {
     setError(null);
@@ -29,13 +31,23 @@ export default function ReportsPage() {
     void load();
   }, [load]);
 
+  // Support /reports?ioc_type=..&ioc_value=.. deep links: auto-generate an IOC report.
+  useEffect(() => {
+    const iocType = params.get("ioc_type");
+    const iocValue = params.get("ioc_value");
+    if (iocType && iocValue) {
+      void onGenerate("ioc", undefined, iocType, iocValue);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params]);
+
   const onGenerate = useCallback(
-    async (reportType: string, hours?: number) => {
+    async (reportType: string, hours?: number, iocType?: string, iocValue?: string) => {
       setGenerating(true);
       setError(null);
       setNotice(null);
       try {
-        const report = await generateReport({ report_type: reportType, hours });
+        const report = await generateReport({ report_type: reportType, hours, ioc_type: iocType, ioc_value: iocValue });
         setNotice(`Report generated from real findings (${report.content.total_threats ?? "?"} threats).`);
         setSelected(report);
         await load();

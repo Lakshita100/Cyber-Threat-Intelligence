@@ -5,18 +5,42 @@ import { PageHeader } from "../components/PageHeader";
 import { SeverityBadge, StatusBadge } from "../components/Badges";
 import EmptyState from "../components/EmptyState";
 
+const SEVERITIES = ["", "critical", "high", "medium", "low"];
+const STATUSES = ["", "NEW", "ACKNOWLEDGED", "RESOLVED"];
+
+interface Filters {
+  severity: string;
+  status: string;
+  q: string;
+}
+
 export default function AlertsPage() {
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [total, setTotal] = useState(0);
   const [unresolved, setUnresolved] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [filters, setFilters] = useState<Filters>({ severity: "", status: "", q: "" });
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (f: Filters) => {
     setError(null);
     try {
-      const [page, count] = await Promise.all([fetchAlerts({ limit: 100 }), fetchUnresolvedAlerts()]);
-      setAlerts(page.items);
+      const [page, count] = await Promise.all([
+        fetchAlerts({ severity: f.severity || undefined, status: f.status || undefined, limit: 200 }),
+        fetchUnresolvedAlerts(),
+      ]);
+      let items = page.items;
+      if (f.q.trim()) {
+        const needle = f.q.trim().toLowerCase();
+        items = items.filter(
+          (a) =>
+            a.title.toLowerCase().includes(needle) ||
+            a.indicator_value.toLowerCase().includes(needle) ||
+            a.source_name.toLowerCase().includes(needle) ||
+            a.reason.toLowerCase().includes(needle),
+        );
+      }
+      setAlerts(items);
       setTotal(page.count);
       setUnresolved(count.count);
     } catch (e) {
@@ -27,24 +51,24 @@ export default function AlertsPage() {
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    void load(filters);
+  }, [filters, load]);
 
   const onStatus = useCallback(
     async (id: number, status: string) => {
       setError(null);
       try {
         await updateAlertStatus(id, status);
-        await load();
+        await load(filters);
       } catch (e) {
         setError(e instanceof Error ? e.message : "failed to update alert");
       }
     },
-    [load],
+    [load, filters],
   );
 
   return (
-    <div className="page">
+    <div className="page page-wide">
       <PageHeader
         title="Alert Center"
         subtitle={
@@ -56,6 +80,37 @@ export default function AlertsPage() {
 
       {error && <div className="banner error">Error: {error}</div>}
       {loading && <div className="banner">Loading alerts…</div>}
+
+      <form className="feed-filters" onSubmit={(e) => e.preventDefault()}>
+        <input
+          className="search-input"
+          placeholder="Filter by title, IOC, source, reason…"
+          value={filters.q}
+          onChange={(e) => setFilters((f) => ({ ...f, q: e.target.value }))}
+        />
+        <select
+          value={filters.severity}
+          onChange={(e) => setFilters((f) => ({ ...f, severity: e.target.value }))}
+          aria-label="Severity filter"
+        >
+          {SEVERITIES.map((s) => (
+            <option key={s} value={s}>
+              {s ? `severity: ${s}` : "all severities"}
+            </option>
+          ))}
+        </select>
+        <select
+          value={filters.status}
+          onChange={(e) => setFilters((f) => ({ ...f, status: e.target.value }))}
+          aria-label="Status filter"
+        >
+          {STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {s ? `status: ${s}` : "all statuses"}
+            </option>
+          ))}
+        </select>
+      </form>
 
       {!loading && alerts.length === 0 && (
         <EmptyState
@@ -81,7 +136,10 @@ export default function AlertsPage() {
             <tbody>
               {alerts.map((alert) => (
                 <tr key={alert.id}>
-                  <td>{alert.title}</td>
+                  <td>
+                    {alert.title}
+                    {alert.reason && <div className="muted" style={{ fontSize: 11 }}>{alert.reason}</div>}
+                  </td>
                   <td className="mono">
                     {alert.indicator_value}
                     <span className="muted"> ({alert.indicator_type})</span>
