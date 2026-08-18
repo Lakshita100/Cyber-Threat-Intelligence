@@ -33,7 +33,7 @@ extraction. See `darknet_sources/README.md`.
 | `otx/` | Implemented, integrated | `collectors.otx.tasks.collect_otx` | `OTX_SCHEDULE_INTERVAL_SECONDS` (3600) | `OtxPublisher` | `RedisDeduplicator` |
 | `darkweb/` | Implemented, integrated | `collectors.darkweb.tasks.collect_darkweb` | `DARKWEB_SCHEDULE_INTERVAL_SECONDS` (86400) | `DarkwebPublisher` | `RedisDeduplicator` |
 | `rss/` | Implemented, integrated | `collectors.rss.tasks.collect_rss` | `RSS_SCHEDULE_INTERVAL_SECONDS` (1800) | `RssPublisher` | `RedisDeduplicator` |
-| `darknet_forum/` | Implemented, integrated | `collectors.darknet_forum.tasks.collect_forums` | `DARKNET_FORUM_SCHEDULE_INTERVAL_SECONDS` (3600) | `ForumPublisher` | `RedisDeduplicator` |
+| `darknet_forum/` | Implemented, integrated | `collectors.darknet_forum.tasks.collect_darknet_forum` | `DARKNET_FORUM_SCHEDULE_INTERVAL_SECONDS` (3600) | `ForumPublisher` | `RedisDeduplicator` |
 
 ## Configuration
 
