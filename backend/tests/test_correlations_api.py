@@ -1,6 +1,10 @@
 """Unit tests for the Level 3 correlation API endpoints."""
 
 from fastapi.testclient import TestClient
+
+import app.api.correlations as correlations_api
+import app.api.findings as findings_api
+from app.main import app
 from processing.correlation.models import (
     AttackPatternInfo,
     FindingCorrelation,
@@ -8,10 +12,6 @@ from processing.correlation.models import (
     IndicatorCorrelation,
     SourceRelationships,
 )
-
-import app.api.correlations as correlations_api
-import app.api.findings as findings_api
-from app.main import app
 
 _INDICATOR = {"type": "ipv4", "value": "1.2.3.4", "confidence": 0.9}
 
