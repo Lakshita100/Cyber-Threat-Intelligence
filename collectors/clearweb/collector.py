@@ -3,7 +3,7 @@
 import structlog
 
 from app.models.events import ObservationEvent
-from collectors.darknet_paste.dedupe import Deduplicator, content_hash
+from collectors.darknet_paste.dedupe import Deduplicator, RedisDeduplicator, content_hash
 from collectors.darknet_paste.defanger import Defender
 from collectors.darknet_paste.ioc_extractor import IocExtractor
 
@@ -29,15 +29,20 @@ class ClearwebCollector:
 
     name = "clearweb"
 
-    def __init__(self, settings: ClearwebSettings) -> None:
+    def __init__(
+        self,
+        settings: ClearwebSettings,
+        deduplicator: Deduplicator | RedisDeduplicator | None = None,
+        publisher: ClearwebPublisher | None = None,
+    ) -> None:
         self.settings = settings
         self.fetcher = ClearwebFetcher(settings)
         self.parser = ClearwebParser()
         self.sanitizer = ClearwebSanitizer()
         self.extractor = IocExtractor()
         self.defender = Defender()
-        self.deduplicator = Deduplicator()
-        self.publisher = ClearwebPublisher(settings)
+        self.deduplicator = deduplicator or Deduplicator()
+        self.publisher = publisher or ClearwebPublisher(settings)
 
     def collect(self) -> list[ObservationEvent]:
         """Fetch all seed URLs and return observation events."""

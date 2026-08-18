@@ -20,10 +20,15 @@ class OtxSettings(BaseSettings):
     redis_host: str = "redis"
     redis_port: int = 6379
     redis_queue: str = "cti:ingestion:events"
+    redis_dedup_key: str = "cti:dedup:otx_hashes"
+    redis_connect_timeout_seconds: float = 5.0
+    redis_timeout_seconds: float = 30.0
 
     request_timeout_seconds: float = 30.0
     max_retries: int = 3
     retry_backoff_seconds: float = 2.0
+    #: How often Celery Beat runs this collector.
+    schedule_interval_seconds: float = 3600.0
 
 
 __all__ = ["OtxSettings"]

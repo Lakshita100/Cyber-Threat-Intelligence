@@ -1,11 +1,19 @@
 from celery import Celery
 
+from collectors.clearweb.config import ClearwebSettings
 from collectors.darknet_sources.config import DarknetSourcesSettings
+from collectors.darkweb.config import DarkwebSettings
+from collectors.feodo.config import FeodoSettings
+from collectors.otx.config import OtxSettings
 
 from .config import IngestionSettings
 
 settings = IngestionSettings()
 source_settings = DarknetSourcesSettings()
+feodo_settings = FeodoSettings()
+clearweb_settings = ClearwebSettings()
+otx_settings = OtxSettings()
+darkweb_settings = DarkwebSettings()
 
 celery_app = Celery(
     "cti",
@@ -16,6 +24,10 @@ celery_app = Celery(
         "processing.ingestion.pipeline",
         "processing.persistence.tasks",
         "collectors.darknet_sources.tasks",
+        "collectors.feodo.tasks",
+        "collectors.clearweb.tasks",
+        "collectors.otx.tasks",
+        "collectors.darkweb.tasks",
     ],
 )
 
@@ -44,6 +56,22 @@ celery_app.conf.update(
         "darknet-investigate-migration": {
             "task": "collectors.darknet_sources.tasks.investigate_migration",
             "schedule": 1800.0,
+        },
+        "feodo-collect": {
+            "task": "collectors.feodo.tasks.collect_feodo",
+            "schedule": feodo_settings.schedule_interval_seconds,
+        },
+        "clearweb-collect": {
+            "task": "collectors.clearweb.tasks.collect_clearweb",
+            "schedule": clearweb_settings.schedule_interval_seconds,
+        },
+        "otx-collect": {
+            "task": "collectors.otx.tasks.collect_otx",
+            "schedule": otx_settings.schedule_interval_seconds,
+        },
+        "darkweb-collect": {
+            "task": "collectors.darkweb.tasks.collect_darkweb",
+            "schedule": darkweb_settings.schedule_interval_seconds,
         },
     },
     timezone="UTC",

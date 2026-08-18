@@ -8,7 +8,7 @@ import requests
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 from app.models.events import Indicator, ObservationEvent
-from collectors.darknet_paste.dedupe import Deduplicator, content_hash
+from collectors.darknet_paste.dedupe import Deduplicator, RedisDeduplicator, content_hash
 from collectors.darknet_paste.defanger import Defender
 
 from .config import OtxSettings
@@ -78,7 +78,7 @@ class OtxCollector:
     def __init__(
         self,
         settings: OtxSettings,
-        deduplicator: Deduplicator | None = None,
+        deduplicator: Deduplicator | RedisDeduplicator | None = None,
         publisher: OtxPublisher | None = None,
     ) -> None:
         self.settings = settings
