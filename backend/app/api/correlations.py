@@ -3,6 +3,10 @@
 Computes explainable correlations on demand from the semantic Neo4j graph
 and persisted findings. No authentication layer yet, matching the
 platform-wide known limitation.
+
+When the semantic graph is unreachable every endpoint degrades to a 503
+with a clear message so the UI can surface an honest "graph unavailable"
+state instead of a 500.
 """
 
 from fastapi import APIRouter, HTTPException, Query
@@ -13,6 +17,8 @@ from app.services.findings import FindingsRepository
 from processing.correlation.reader import GraphReader
 
 router = APIRouter(prefix="/correlations", tags=["correlations"])
+
+_GRAPH_UNAVAILABLE = "correlation graph (Neo4j) is unreachable"
 
 
 def _service() -> CorrelationService:
@@ -25,6 +31,11 @@ def _service() -> CorrelationService:
     )
 
 
+def _graph_error(exc: Exception) -> HTTPException:
+    name = type(exc).__name__
+    return HTTPException(status_code=503, detail=f"{_GRAPH_UNAVAILABLE} ({name})")
+
+
 @router.get("/findings/{finding_id}")
 def correlate_finding(finding_id: int) -> dict:
     service = _service()
@@ -33,6 +44,8 @@ def correlate_finding(finding_id: int) -> dict:
         return result.model_dump(mode="json")
     except ValueError:
         raise HTTPException(status_code=404, detail="finding not found") from None
+    except Exception as exc:
+        raise _graph_error(exc) from exc
     finally:
         service.close()
 
@@ -43,6 +56,8 @@ def correlate_indicator(indicator_type: str, indicator_value: str) -> dict:
     try:
         result = service.indicator_correlation(indicator_type, indicator_value)
         return result.model_dump(mode="json")
+    except Exception as exc:
+        raise _graph_error(exc) from exc
     finally:
         service.close()
 
@@ -53,6 +68,8 @@ def attack_pattern(technique_id: str) -> dict:
     try:
         result = service.attack_pattern(technique_id)
         return result.model_dump(mode="json")
+    except Exception as exc:
+        raise _graph_error(exc) from exc
     finally:
         service.close()
 
@@ -66,6 +83,8 @@ def source_relationships(
     try:
         result = service.source_relationships(source_name, limit=limit)
         return result.model_dump(mode="json")
+    except Exception as exc:
+        raise _graph_error(exc) from exc
     finally:
         service.close()
 
@@ -82,5 +101,7 @@ def graph_neighbors(
         return result.model_dump(mode="json")
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
+    except Exception as exc:
+        raise _graph_error(exc) from exc
     finally:
         service.close()
