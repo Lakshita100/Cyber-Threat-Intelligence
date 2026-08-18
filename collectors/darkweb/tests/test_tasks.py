@@ -37,3 +37,14 @@ def test_task_skips_when_disabled(collector_cls):
         settings_cls.return_value.search_query = "test query"
         assert collect_darkweb.run() == 0
     collector_cls.assert_not_called()
+
+
+@patch("collectors.darkweb.tasks.DarkwebCollector")
+def test_task_isolates_collector_error(collector_cls):
+    from collectors.darkweb.errors import CollectorError
+
+    collector_cls.return_value.name = "darkweb"
+    collector_cls.return_value.run.side_effect = CollectorError("tor down")
+    with patch("collectors.darkweb.tasks.DarkwebSettings") as settings_cls:
+        settings_cls.return_value.search_query = "test query"
+        assert collect_darkweb.run() == 0

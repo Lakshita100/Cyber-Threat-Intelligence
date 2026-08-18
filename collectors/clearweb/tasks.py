@@ -2,10 +2,12 @@
 
 import structlog
 
+from collectors.common.utils import run_collector
 from collectors.darknet_paste.dedupe import RedisDeduplicator
 
 from .collector import ClearwebCollector
 from .config import ClearwebSettings
+from .errors import CollectorError
 
 try:
     from processing.ingestion.celery_app import celery_app
@@ -27,7 +29,13 @@ def collect_clearweb() -> int:
         logger.info("clearweb_collect_skipped", reason="disabled")
         return 0
     collector = ClearwebCollector(settings, deduplicator=RedisDeduplicator(settings))
-    count = collector.run()
+    count = run_collector(
+        collector,
+        logger=logger,
+        task_name=collect_clearweb.name,
+        collector_name=collector.name,
+        expected_error=CollectorError,
+    )
     logger.info("clearweb_collect_run", processed=count)
     return count
 
