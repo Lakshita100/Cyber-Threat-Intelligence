@@ -84,7 +84,7 @@ class AttackCatalog:
         return str(self._data.get("dataset_version") or "unknown")
 
     def resolve(self, technique_id: str) -> dict[str, Any] | None:
-        found = self._data.get("techniques", {}).get(technique_id)
+        found = self._data.get("techniques", {}).get(technique_id.upper())
         if not isinstance(found, dict):
             return None
         return {"name": str(found.get("name") or ""), "tactics": found.get("tactics") or []}

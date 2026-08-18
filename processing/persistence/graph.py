@@ -110,7 +110,40 @@ class GraphWriter:
         source_type = str(source.get("type") or "")
         source_url = str(source.get("url") or "")
 
+        indicator = finding.get("indicator") or {}
+        tx.run(
+            """
+            MERGE (e:ObservationEvent {event_id: $event_id})
+            SET e.schema_version = $schema_version,
+                e.content_hash = $content_hash,
+                e.collected_at = $collected_at,
+                e.record_id = $record_id,
+                e.source_name = $source_name,
+                e.source_type = $source_type,
+                e.source_url = $source_url,
+                e.provenance = $provenance,
+                e.risk_score = $risk_score,
+                e.severity = $severity,
+                e.first_seen_at = coalesce(e.first_seen_at, $now),
+                e.last_seen_at = $now
+            """,
+            event_id=event_id,
+            schema_version=str(event.get("schema_version") or "1.0"),
+            content_hash=str(event.get("content_hash") or ""),
+            collected_at=_as_iso(event.get("collected_at")),
+            record_id=record_id,
+            source_name=source_name,
+            source_type=source_type,
+            source_url=source_url or None,
+            provenance=provenance,
+            risk_score=event_risk_score,
+            severity=event_severity,
+            now=now,
+        )
+
         # --- Source node + REPORTED_BY -------------------------------------
+        # Runs after the ObservationEvent MERGE so the relationship can be
+        # established on first write (same transaction).
         if source_name:
             tx.run(
                 """
@@ -141,37 +174,6 @@ class GraphWriter:
                 type=source_type,
                 now=now,
             )
-
-        # --- ObservationEvent node -----------------------------------------
-        tx.run(
-            """
-            MERGE (e:ObservationEvent {event_id: $event_id})
-            SET e.schema_version = $schema_version,
-                e.content_hash = $content_hash,
-                e.collected_at = $collected_at,
-                e.record_id = $record_id,
-                e.source_name = $source_name,
-                e.source_type = $source_type,
-                e.source_url = $source_url,
-                e.provenance = $provenance,
-                e.risk_score = $risk_score,
-                e.severity = $severity,
-                e.first_seen_at = coalesce(e.first_seen_at, $now),
-                e.last_seen_at = $now
-            """,
-            event_id=event_id,
-            schema_version=str(event.get("schema_version") or "1.0"),
-            content_hash=str(event.get("content_hash") or ""),
-            collected_at=_as_iso(event.get("collected_at")),
-            record_id=record_id,
-            source_name=source_name,
-            source_type=source_type,
-            source_url=source_url or None,
-            provenance=provenance,
-            risk_score=event_risk_score,
-            severity=event_severity,
-            now=now,
-        )
 
         indicator = finding.get("indicator") or {}
         ind_type = str(indicator.get("type") or "")

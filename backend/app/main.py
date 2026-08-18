@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.correlations import router as correlations_router
 from app.api.findings import router as findings_router
 from app.api.sources import router as sources_router
 
@@ -15,6 +16,7 @@ app.add_middleware(
 
 app.include_router(sources_router)
 app.include_router(findings_router)
+app.include_router(correlations_router)
 
 @app.get("/health")
 def health() -> dict[str, str]:

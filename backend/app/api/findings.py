@@ -9,7 +9,9 @@ platform-wide known limitation.
 from fastapi import APIRouter, HTTPException, Query
 
 from app.core.config import settings
+from app.services.correlations import CorrelationService
 from app.services.findings import FindingsRepository
+from processing.correlation.reader import GraphReader
 
 router = APIRouter(prefix="/findings", tags=["findings"])
 
@@ -57,3 +59,22 @@ def get_finding(finding_id: int) -> dict:
     if not finding:
         raise HTTPException(status_code=404, detail="finding not found")
     return finding
+
+
+@router.get("/{finding_id}/related")
+def related_findings(finding_id: int) -> dict:
+    """Explainable correlations for a finding (shared IOCs, sources, CVEs,
+    ATT&CK techniques, temporal proximity)."""
+    if not _repository().get(finding_id):
+        raise HTTPException(status_code=404, detail="finding not found")
+    service = CorrelationService(
+        reader=GraphReader(
+            settings.neo4j_uri,
+            auth=(settings.neo4j_username, settings.neo4j_password),
+        ),
+        repository=_repository(),
+    )
+    try:
+        return service.related_findings(finding_id).model_dump(mode="json")
+    finally:
+        service.close()
