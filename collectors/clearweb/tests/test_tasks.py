@@ -27,3 +27,11 @@ def test_task_passes_redis_deduplicator(collector_cls):
     from collectors.darknet_paste.dedupe import RedisDeduplicator
 
     assert isinstance(kwargs["deduplicator"], RedisDeduplicator)
+
+
+@patch("collectors.clearweb.tasks.ClearwebCollector")
+def test_task_skips_when_disabled(collector_cls):
+    with patch("collectors.clearweb.tasks.ClearwebSettings") as settings_cls:
+        settings_cls.return_value.enabled = False
+        assert collect_clearweb.run() == 0
+    collector_cls.assert_not_called()

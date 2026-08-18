@@ -11,6 +11,9 @@ class ClearwebSettings(BaseSettings):
 
     collector_version: str = "0.1.0"
 
+    #: Master switch; when false the beat task skips collection entirely.
+    enabled: bool = True
+
     redis_host: str = "redis"
     redis_port: int = 6379
     redis_queue: str = "cti:ingestion:events"

@@ -27,6 +27,9 @@ def collect_otx() -> int:
     beat task.
     """
     settings = OtxSettings()
+    if not settings.enabled:
+        logger.info("otx_collect_skipped", reason="disabled")
+        return 0
     if not settings.api_key:
         logger.info("otx_collect_skipped", reason="no_api_key")
         return 0

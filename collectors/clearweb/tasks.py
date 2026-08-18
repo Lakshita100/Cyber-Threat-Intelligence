@@ -23,6 +23,9 @@ TASK_NAME_PREFIX = "collectors.clearweb.tasks"
 def collect_clearweb() -> int:
     """Fetch, deduplicate and publish configured clear-web seed pages."""
     settings = ClearwebSettings()
+    if not settings.enabled:
+        logger.info("clearweb_collect_skipped", reason="disabled")
+        return 0
     collector = ClearwebCollector(settings, deduplicator=RedisDeduplicator(settings))
     count = collector.run()
     logger.info("clearweb_collect_run", processed=count)

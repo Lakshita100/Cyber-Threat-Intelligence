@@ -23,6 +23,9 @@ TASK_NAME_PREFIX = "collectors.feodo.tasks"
 def collect_feodo() -> int:
     """Fetch, deduplicate and publish Feodo Tracker C2 indicators."""
     settings = FeodoSettings()
+    if not settings.enabled:
+        logger.info("feodo_collect_skipped", reason="disabled")
+        return 0
     collector = FeodoCollector(settings, deduplicator=RedisDeduplicator(settings))
     count = collector.run()
     logger.info("feodo_collect_run", processed=count)

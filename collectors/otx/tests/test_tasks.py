@@ -39,3 +39,12 @@ def test_task_skips_without_api_key(collector_cls):
         settings_cls.return_value.api_key = ""
         assert collect_otx.run() == 0
     collector_cls.assert_not_called()
+
+
+@patch("collectors.otx.tasks.OtxCollector")
+def test_task_skips_when_disabled(collector_cls):
+    with patch("collectors.otx.tasks.OtxSettings") as settings_cls:
+        settings_cls.return_value.enabled = False
+        settings_cls.return_value.api_key = "test-key"
+        assert collect_otx.run() == 0
+    collector_cls.assert_not_called()

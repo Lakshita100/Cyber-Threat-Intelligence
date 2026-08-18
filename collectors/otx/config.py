@@ -12,6 +12,9 @@ class OtxSettings(BaseSettings):
 
     collector_version: str = "0.1.0"
 
+    #: Master switch; when false the beat task skips collection entirely.
+    enabled: bool = True
+
     api_key: str = ""
     api_base_url: str = "https://otx.alienvault.com/api/v1/pulses/subscribed"
     page_size: int = 50

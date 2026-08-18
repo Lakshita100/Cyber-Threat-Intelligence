@@ -25,6 +25,9 @@ def collect_darkweb() -> int:
     the beat task.
     """
     settings = DarkwebSettings()
+    if not settings.enabled:
+        logger.info("darkweb_collect_skipped", reason="disabled")
+        return 0
     if not settings.search_query:
         logger.info("darkweb_collect_skipped", reason="no_search_query")
         return 0

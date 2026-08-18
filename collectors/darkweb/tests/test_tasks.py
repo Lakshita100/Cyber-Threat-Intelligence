@@ -28,3 +28,12 @@ def test_task_skips_without_search_query(collector_cls):
         settings_cls.return_value.search_query = ""
         assert collect_darkweb.run() == 0
     collector_cls.assert_not_called()
+
+
+@patch("collectors.darkweb.tasks.DarkwebCollector")
+def test_task_skips_when_disabled(collector_cls):
+    with patch("collectors.darkweb.tasks.DarkwebSettings") as settings_cls:
+        settings_cls.return_value.enabled = False
+        settings_cls.return_value.search_query = "test query"
+        assert collect_darkweb.run() == 0
+    collector_cls.assert_not_called()
