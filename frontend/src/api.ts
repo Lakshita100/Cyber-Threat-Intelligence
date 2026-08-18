@@ -1,3 +1,5 @@
+// API client for the OSINT CTI platform.
+
 export interface Finding {
   id: number;
   event_id: string;
@@ -35,36 +37,567 @@ export interface Summary {
 export interface FindingsQuery {
   severity?: string;
   indicator_type?: string;
+  source_name?: string;
+  event_id?: string;
   limit?: number;
   offset?: number;
 }
 
+// ---------------------------------------------------------------------------
+// Level 5: dashboard
+// ---------------------------------------------------------------------------
+
+export interface DashboardSummary {
+  total_findings: number;
+  critical_threats: number;
+  active_iocs: number;
+  malicious_ips: number;
+  suspicious_urls: number;
+  threat_reports: number;
+  ai_risk_score: number | null;
+  ai_risk_score_max: number | null;
+  ai_risk_score_avg: number | null;
+  last_updated: string | null;
+}
+
+export interface TrendPoint {
+  time: string;
+  count: number;
+  critical: number;
+  high: number;
+  medium: number;
+  low: number;
+}
+
+export interface Distribution {
+  total: number;
+  by_type: Array<{ key: string; count: number }>;
+  by_severity: Array<{ key: string; count: number }>;
+}
+
+export interface TopIoc {
+  indicator_type: string;
+  indicator_value: string;
+  occurrences: number;
+  max_risk: number | null;
+  severity: string;
+  last_seen: string | null;
+}
+
+// ---------------------------------------------------------------------------
+// Level 5: IOC search + investigation
+// ---------------------------------------------------------------------------
+
+export interface IocSearchResult {
+  count: number;
+  items: Array<{
+    id: number;
+    event_id: string;
+    source_name: string;
+    source_type: string;
+    source_url: string | null;
+    record_id: string | null;
+    indicator_type: string;
+    indicator_value: string;
+    defanged: boolean;
+    confidence: number;
+    risk_score: number;
+    severity: string;
+    created_at: string;
+  }>;
+}
+
+export interface IocDetail {
+  indicator: { type: string; value: string };
+  found: boolean;
+  findings: Finding[];
+  first_seen: string | null;
+  last_seen: string | null;
+  sources: string[];
+  distinct_sources: number;
+  max_risk: number | null;
+  max_risk_severity: string | null;
+  best_confidence: number | null;
+  related_types: string[];
+  finding_count: number;
+}
+
+// ---------------------------------------------------------------------------
+// Level 5: threat feed
+// ---------------------------------------------------------------------------
+
+export interface ThreatEvent {
+  event_id: string;
+  source_name: string;
+  source_type: string;
+  source_url: string | null;
+  record_id: string | null;
+  title: string;
+  description: string;
+  severity: string;
+  created_at: string;
+  indicator_count: number;
+  indicators?: Finding[];
+}
+
+export interface ThreatFeedPage {
+  count: number;
+  items: ThreatEvent[];
+}
+
+// ---------------------------------------------------------------------------
+// Level 5: alerts
+// ---------------------------------------------------------------------------
+
+export interface Alert {
+  id: number;
+  finding_id: number;
+  title: string;
+  indicator_type: string;
+  indicator_value: string;
+  severity: string;
+  reason: string;
+  source_name: string;
+  status: string;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+export interface AlertsPage {
+  count: number;
+  items: Alert[];
+}
+
+// ---------------------------------------------------------------------------
+// Level 5: reports
+// ---------------------------------------------------------------------------
+
+export interface Report {
+  id: number;
+  report_type: string;
+  title: string;
+  period_start: string | null;
+  period_end: string | null;
+  created_at?: string;
+  content: Record<string, unknown>;
+}
+
+// ---------------------------------------------------------------------------
+// Level 5: knowledge base + research
+// ---------------------------------------------------------------------------
+
+export interface KnowledgeCategory {
+  key: string;
+  name: string;
+  description?: string;
+  count?: number;
+}
+
+export interface KnowledgeArticle {
+  id: string;
+  category: string;
+  title: string;
+  summary: string;
+  body?: string[];
+  references?: string[];
+}
+
+export interface KnowledgeCatalog {
+  categories: KnowledgeCategory[];
+  articles: KnowledgeArticle[];
+  total: number;
+}
+
+export interface ResearchCategory {
+  name: string;
+  items: Array<{
+    id: string;
+    name: string;
+    url: string;
+    description: string;
+    integrated: boolean;
+  }>;
+}
+
+export interface ResearchCatalog {
+  categories: ResearchCategory[];
+  total: number;
+}
+
+// ---------------------------------------------------------------------------
+// Level 5: AI insights
+// ---------------------------------------------------------------------------
+
+export interface AiInsights {
+  generated_at: string;
+  window_hours: number;
+  method: string;
+  threat_summary: {
+    conclusion: string;
+    confidence: string;
+    evidence?: Record<string, unknown>;
+  };
+  anomaly_detection?: {
+    conclusion: string;
+    anomalies: string[];
+    confidence: string;
+  };
+  recommended_actions?: Array<{ priority: string; action: string }>;
+  insights?: Array<{ category: string; count: number; confidence: string; note: string }>;
+}
+
+// ---------------------------------------------------------------------------
+// Level 5: cases + investigations + notes
+// ---------------------------------------------------------------------------
+
+export interface CaseItem {
+  id: number;
+  case_id: number;
+  item_type: string;
+  item_ref: string;
+  note: string;
+  created_at: string;
+}
+
+export interface Case {
+  id: number;
+  title: string;
+  description: string;
+  analyst: string;
+  status: string;
+  created_at: string;
+  updated_at: string | null;
+  items?: CaseItem[];
+}
+
+export interface Investigation {
+  id: number;
+  title: string;
+  ioc_type: string | null;
+  ioc_value: string | null;
+  finding_id: number | null;
+  notes: string;
+  analyst: string;
+  created_at: string;
+  updated_at: string | null;
+}
+
+export interface Note {
+  id: number;
+  target_type: string;
+  target_id: string;
+  content: string;
+  author: string;
+  created_at: string;
+}
+
+// ---------------------------------------------------------------------------
+// Level 5: geo + global search + settings
+// ---------------------------------------------------------------------------
+
+export interface GeoDistribution {
+  provider: string | null;
+  note: string;
+  total_ips: number;
+  resolved: number;
+  unresolved: number;
+  countries: Array<{ country: string; count: number }>;
+}
+
+export interface SearchResult {
+  type: string;
+  title: string;
+  subtitle: string;
+  ref: { kind: string; id: number | string };
+  score: number | null;
+  ioc?: { type?: string; value?: string };
+}
+
+export interface GlobalSearchPage {
+  query: string;
+  results: SearchResult[];
+  total: number;
+}
+
+export interface CollectorInfo {
+  name: string;
+  enabled: boolean;
+  feed_url?: string;
+  feed_urls?: string[];
+  schedule_interval_seconds?: number;
+  source_type: string;
+}
+
+// ---------------------------------------------------------------------------
+// correlation graph
+// ---------------------------------------------------------------------------
+
+export interface GraphNeighbor {
+  entity_type: string;
+  entity_id: string;
+  name: string;
+  relationship: string;
+  direction: string;
+  properties: Record<string, unknown>;
+}
+
+export interface GraphResponse {
+  entity: {
+    entity_type: string;
+    entity_id: string;
+    name: string;
+  };
+  neighbors: GraphNeighbor[];
+}
+
+// ---------------------------------------------------------------------------
+// client
+// ---------------------------------------------------------------------------
+
 const BASE = "/api";
 
-async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(BASE + path);
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(BASE + path, init);
   if (!res.ok) {
-    throw new Error(`GET ${path} -> ${res.status} ${res.statusText}`);
+    let detail = `${res.status} ${res.statusText}`;
+    try {
+      const body = (await res.json()) as { detail?: string };
+      if (body.detail) detail = String(body.detail);
+    } catch {
+      // ignore parse errors
+    }
+    throw new Error(`GET ${path} -> ${detail}`);
   }
   return res.json() as Promise<T>;
 }
 
+function queryString(params: Record<string, string | number | undefined | null>): string {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && v !== "") p.set(k, String(v));
+  }
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+
 export function fetchFindings(query: FindingsQuery): Promise<FindingsPage> {
-  const params = new URLSearchParams();
-  if (query.severity) params.set("severity", query.severity);
-  if (query.indicator_type) params.set("indicator_type", query.indicator_type);
-  if (query.limit != null) params.set("limit", String(query.limit));
-  if (query.offset != null) params.set("offset", String(query.offset));
-  const qs = params.toString();
-  return getJson<FindingsPage>(`/findings${qs ? `?${qs}` : ""}`);
+  return request<FindingsPage>(`/findings${queryString(query as Record<string, string | number | undefined>)}`);
 }
 
 export function fetchFinding(id: number): Promise<Finding> {
-  return getJson<Finding>(`/findings/${id}`);
+  return request<Finding>(`/findings/${id}`);
 }
 
 export function fetchSummary(): Promise<Summary> {
-  return getJson<Summary>("/findings/summary");
+  return request<Summary>("/findings/summary");
+}
+
+export function fetchDashboardSummary(): Promise<DashboardSummary> {
+  return request<DashboardSummary>("/dashboard/summary");
+}
+
+export function fetchDashboardTrends(hours: number): Promise<TrendPoint[]> {
+  return request<TrendPoint[]>(`/dashboard/trends${queryString({ hours })}`);
+}
+
+export function fetchDashboardDistribution(): Promise<Distribution> {
+  return request<Distribution>("/dashboard/distribution");
+}
+
+export function fetchDashboardTopIocs(limit = 10): Promise<TopIoc[]> {
+  return request<TopIoc[]>(`/dashboard/top-iocs${queryString({ limit })}`);
+}
+
+export function fetchDashboardRecent(limit = 10): Promise<Finding[]> {
+  return request<Finding[]>(`/dashboard/recent${queryString({ limit })}`);
+}
+
+export function searchIocs(
+  q: string,
+  indicatorType?: string,
+  limit = 20,
+): Promise<IocSearchResult> {
+  return request<IocSearchResult>(
+    `/iocs/search${queryString({ q, indicator_type: indicatorType, limit })}`,
+  );
+}
+
+export function fetchIocDetail(type: string, value: string): Promise<IocDetail> {
+  return request<IocDetail>(`/iocs/${encodeURIComponent(type)}/${encodeURIComponent(value)}`);
+}
+
+export function fetchThreats(
+  params: { severity?: string; source_type?: string; source_name?: string; limit?: number; offset?: number } = {},
+): Promise<ThreatFeedPage> {
+  return request<ThreatFeedPage>(`/threats${queryString(params)}`);
+}
+
+export function fetchThreat(eventId: string, sourceName?: string): Promise<ThreatEvent> {
+  return request<ThreatEvent>(`/threats/${encodeURIComponent(eventId)}${queryString({ source_name: sourceName })}`);
+}
+
+export function fetchAlerts(
+  params: { severity?: string; status?: string; limit?: number; offset?: number } = {},
+): Promise<AlertsPage> {
+  return request<AlertsPage>(`/alerts${queryString(params)}`);
+}
+
+export function fetchUnresolvedAlerts(): Promise<{ count: number }> {
+  return request<{ count: number }>("/alerts/unresolved-count");
+}
+
+export function updateAlertStatus(id: number, status: string): Promise<Alert> {
+  return request<Alert>(`/alerts/${id}${queryString({ status })}`, { method: "PATCH" });
+}
+
+export function generateReport(
+  params: { report_type: string; hours?: number; ioc_type?: string; ioc_value?: string; title?: string },
+): Promise<Report> {
+  return request<Report>(`/reports${queryString(params)}`, { method: "POST" });
+}
+
+export function fetchReports(): Promise<Report[]> {
+  return request<Report[]>("/reports");
+}
+
+export function fetchReport(id: number): Promise<Report> {
+  return request<Report>(`/reports/${id}`);
+}
+
+export function fetchReportCsv(id: number): Promise<string> {
+  return request<string>(`/reports/${id}/export`);
+}
+
+export function fetchKnowledge(): Promise<KnowledgeCatalog> {
+  return request<KnowledgeCatalog>("/knowledge");
+}
+
+export function fetchKnowledgeArticle(id: string): Promise<KnowledgeArticle> {
+  return request<KnowledgeArticle>(`/knowledge/${id}`);
+}
+
+export function searchKnowledge(q: string): Promise<{ categories: KnowledgeCategory[]; articles: KnowledgeArticle[]; total: number }> {
+  return request(`/knowledge${queryString({ q })}`);
+}
+
+export function fetchResearch(): Promise<ResearchCatalog> {
+  return request<ResearchCatalog>("/research");
+}
+
+export function fetchAiInsights(hours = 24): Promise<AiInsights> {
+  return request<AiInsights>(`/ai/insights${queryString({ hours })}`);
+}
+
+export function fetchAiIocExplanation(type: string, value: string): Promise<{ conclusion: string; confidence: string; evidence: string[] }> {
+  return request(`/ai/ioc/${encodeURIComponent(type)}/${encodeURIComponent(value)}`);
+}
+
+export function fetchCases(status?: string): Promise<Case[]> {
+  return request<Case[]>(`/cases${queryString({ status })}`);
+}
+
+export function createCase(title: string, description = ""): Promise<Case> {
+  return request<Case>(`/cases${queryString({ title, description })}`, { method: "POST" });
+}
+
+export function fetchCase(id: number): Promise<Case> {
+  return request<Case>(`/cases/${id}`);
+}
+
+export function updateCaseStatus(id: number, status: string): Promise<Case> {
+  return request<Case>(`/cases/${id}${queryString({ status })}`, { method: "PATCH" });
+}
+
+export function addCaseItem(id: number, itemType: string, itemRef: string, note = ""): Promise<CaseItem> {
+  return request<CaseItem>(`/cases/${id}/items${queryString({ item_type: itemType, item_ref: itemRef, note })}`, {
+    method: "POST",
+  });
+}
+
+export function fetchInvestigations(): Promise<Investigation[]> {
+  return request<Investigation[]>("/investigations");
+}
+
+export function createInvestigation(
+  title: string,
+  opts: { ioc_type?: string; ioc_value?: string; finding_id?: number; notes?: string } = {},
+): Promise<Investigation> {
+  return request<Investigation>(`/investigations${queryString({ title, ...opts })}`, { method: "POST" });
+}
+
+export function fetchInvestigation(id: number): Promise<Investigation> {
+  return request<Investigation>(`/investigations/${id}`);
+}
+
+export function fetchNotes(targetType: string, targetId: string): Promise<Note[]> {
+  return request<Note[]>(`/notes${queryString({ target_type: targetType, target_id: targetId })}`);
+}
+
+export function createNote(targetType: string, targetId: string, content: string): Promise<Note> {
+  return request<Note>(`/notes${queryString({ target_type: targetType, target_id: targetId, content })}`, {
+    method: "POST",
+  });
+}
+
+export function fetchGeoDistribution(): Promise<GeoDistribution> {
+  return request<GeoDistribution>("/geo/distribution");
+}
+
+export function globalSearch(q: string, limit = 10): Promise<GlobalSearchPage> {
+  return request<GlobalSearchPage>(`/search${queryString({ q, limit })}`);
+}
+
+export function fetchCollectors(): Promise<CollectorInfo[]> {
+  return request<CollectorInfo[]>("/settings/collectors");
+}
+
+export interface DataSource {
+  id: string;
+  name: string;
+  source_type: string | null;
+  status: string;
+  url: string | null;
+  created_at: string | null;
+  last_seen_at?: string | null;
+}
+
+export function fetchDataSources(): Promise<DataSource[]> {
+  return request<DataSource[]>("/sources");
+}
+
+export function fetchGraphNeighbors(
+  entityType: string,
+  entityId: string,
+): Promise<GraphResponse> {
+  return request<GraphResponse>(
+    `/correlations/graph/${encodeURIComponent(entityType)}/${encodeURIComponent(entityId)}/neighbors`,
+  );
+}
+
+export function fetchFindingRelations(findingId: number): Promise<{ relations: unknown[]; derived: unknown[] }> {
+  return request(`/findings/${findingId}/related`);
+}
+
+export interface IocCorrelation {
+  indicator: { type: string; value: string };
+  observing_events: Array<{
+    event_id: string;
+    source_name: string | null;
+    collected_at: string | null;
+    severity: string | null;
+    shared_indicators: string[];
+    reasons: Array<{ code: string; label: string; evidence: string; contribution: number }>;
+  }>;
+  sources: string[];
+  techniques: Array<{ technique_id: string; name?: string | null }>;
+  vulnerabilities: string[];
+  distinct_sources: number;
+}
+
+export function fetchIocCorrelation(type: string, value: string): Promise<IocCorrelation> {
+  return request<IocCorrelation>(
+    `/correlations/indicators/${encodeURIComponent(type)}/${encodeURIComponent(value)}`,
+  );
 }
 
 export const SEVERITIES = ["critical", "high", "medium", "low", "info", "none"] as const;
@@ -84,8 +617,23 @@ export function severityColor(severity: string): string {
   }
 }
 
-export function formatTime(iso: string): string {
+export function formatTime(iso: string | null | undefined): string {
+  if (!iso) return "—";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleString();
+}
+
+export function formatRelative(iso: string | null | undefined): string {
+  if (!iso) return "never";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const delta = Math.max(0, Date.now() - d.getTime());
+  const s = Math.floor(delta / 1000);
+  if (s < 60) return `${s}s ago`;
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m}m ago`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h}h ago`;
+  return `${Math.floor(h / 24)}d ago`;
 }
