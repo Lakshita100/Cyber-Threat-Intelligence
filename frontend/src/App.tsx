@@ -32,6 +32,7 @@ const router = createHashRouter([
       { path: "ai-insights", element: <AiInsightsPage /> },
       { path: "reports", element: <ReportsPage /> },
       { path: "knowledge", element: <KnowledgePage /> },
+      { path: "knowledge/:id", element: <KnowledgePage /> },
       { path: "research", element: <ResearchPage /> },
       { path: "alerts", element: <AlertsPage /> },
       { path: "cases", element: <CasesPage /> },

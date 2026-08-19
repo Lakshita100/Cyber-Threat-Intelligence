@@ -198,7 +198,7 @@ export interface KnowledgeArticle {
   category: string;
   title: string;
   summary: string;
-  body?: string[];
+  body?: string;
   references?: string[];
 }
 
