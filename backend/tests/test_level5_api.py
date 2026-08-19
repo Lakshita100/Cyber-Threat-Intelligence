@@ -9,6 +9,7 @@ import app.api.notes as notes_api
 import app.api.reports as reports_api
 import app.api.search as search_api
 import app.api.threats as threats_api
+from app.api import geo as geo_api
 from app.main import app
 
 _FINDING = {
@@ -612,4 +613,81 @@ def test_notes_list(monkeypatch):
     response = TestClient(app).get("/notes", params={"target_type": "finding", "target_id": "1"})
     assert response.status_code == 200
     assert len(response.json()) == 1
+
+
+# --------------------------------------------------------------------------- #
+# Threat map (geo)
+# --------------------------------------------------------------------------- #
+
+
+def _fake_geo_service():
+    class Fake:
+        def distribution(self):
+            return {
+                "provider": "ipwho.is",
+                "note": "fake",
+                "total_ips": 2,
+                "resolved": 1,
+                "unresolved": 1,
+                "countries": [{"country": "United States", "count": 1}],
+            }
+
+        def markers(self):
+            return {
+                "provider": "ipwho.is",
+                "note": "fake",
+                "count": 1,
+                "markers": [
+                    {
+                        "id": "ip:203.0.113.5",
+                        "ioc": "203.0.113.5",
+                        "type": "ipv4",
+                        "severity": "critical",
+                        "risk_score": 95,
+                        "source": "abuseipdb",
+                        "event_id": "evt-1",
+                        "country": "United States",
+                        "country_code": "US",
+                        "city": "New York",
+                        "region": "New York",
+                        "latitude": 40.7128,
+                        "longitude": -74.006,
+                        "detected_at": "2026-08-14T00:00:00+00:00",
+                    }
+                ],
+            }
+
+    return Fake()
+
+
+def test_geo_distribution(monkeypatch):
+    monkeypatch.setattr(geo_api, "_service", _fake_geo_service)
+    response = TestClient(app).get("/geo/distribution")
+    assert response.status_code == 200
+    assert response.json()["total_ips"] == 2
+
+
+def test_geo_markers(monkeypatch):
+    monkeypatch.setattr(geo_api, "_service", _fake_geo_service)
+    response = TestClient(app).get("/geo/markers")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["count"] == 1
+    marker = body["markers"][0]
+    assert marker["ioc"] == "203.0.113.5"
+    assert marker["latitude"] == 40.7128
+    assert marker["longitude"] == -74.006
+    assert marker["severity"] == "critical"
+
+
+def test_geo_markers_empty(monkeypatch):
+    class Empty:
+        def markers(self):
+            return {"provider": None, "note": "none", "count": 0, "markers": []}
+
+    monkeypatch.setattr(geo_api, "_service", lambda: Empty())
+    response = TestClient(app).get("/geo/markers")
+    assert response.status_code == 200
+    assert response.json()["count"] == 0
+    assert response.json()["markers"] == []
 

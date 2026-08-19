@@ -540,6 +540,34 @@ export function fetchGeoDistribution(): Promise<GeoDistribution> {
   return request<GeoDistribution>("/geo/distribution");
 }
 
+export interface GeoMarker {
+  id: string;
+  ioc: string;
+  type: string;
+  severity: string;
+  risk_score: number | null;
+  source: string;
+  event_id: string;
+  country: string;
+  country_code: string | null;
+  city: string | null;
+  region: string | null;
+  latitude: number;
+  longitude: number;
+  detected_at: string;
+}
+
+export interface GeoMarkersResponse {
+  provider: string | null;
+  note: string;
+  count: number;
+  markers: GeoMarker[];
+}
+
+export function fetchGeoMarkers(): Promise<GeoMarkersResponse> {
+  return request<GeoMarkersResponse>("/geo/markers");
+}
+
 export function globalSearch(q: string, limit = 10): Promise<GlobalSearchPage> {
   return request<GlobalSearchPage>(`/search${queryString({ q, limit })}`);
 }
