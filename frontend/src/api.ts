@@ -335,18 +335,15 @@ export interface CollectorInfo {
 export interface GraphNeighbor {
   entity_type: string;
   entity_id: string;
-  name: string;
-  relationship: string;
-  direction: string;
+  label: string;
+  relationship: string | null;
   properties: Record<string, unknown>;
 }
 
 export interface GraphResponse {
-  entity: {
-    entity_type: string;
-    entity_id: string;
-    name: string;
-  };
+  entity_type: string;
+  entity_id: string;
+  depth: number;
   neighbors: GraphNeighbor[];
 }
 

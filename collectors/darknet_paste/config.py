@@ -10,6 +10,8 @@ class DarknetPasteSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_prefix="DARKNET_PASTE_", extra="ignore")
 
     collector_version: str = "0.1.0"
+    enabled: bool = True
+    schedule_interval_seconds: float = 3600.0
 
     tor_socks_url: str = "socks5h://tor:9050"
     tor_check_timeout_seconds: float = 5.0

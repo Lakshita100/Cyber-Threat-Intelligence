@@ -231,6 +231,46 @@ class GraphReader:
             )
             return [_record(row) for row in result]
 
+    def most_recent_event_id(self) -> str | None:
+        """Return the newest persisted event for the graph landing view."""
+        with self._driver.session() as session:
+            row = session.run(
+                """
+                MATCH (e:ObservationEvent)
+                RETURN e.event_id AS event_id
+                ORDER BY e.last_seen_at DESC, e.event_id
+                LIMIT 1
+                """
+            ).single()
+            return str(row["event_id"]) if row and row["event_id"] else None
+
+    def direct_event_neighbors(
+        self, event_id: str, *, limit: int = _DEFAULT_LIMIT
+    ) -> list[dict[str, Any]]:
+        """Return direct evidence relationships for one persisted event."""
+        with self._driver.session() as session:
+            result = session.run(
+                """
+                MATCH (e:ObservationEvent {event_id: $event_id})-[r]->(n)
+                RETURN CASE
+                           WHEN n:Indicator THEN 'indicator'
+                           WHEN n:Source THEN 'source'
+                           WHEN n:Vulnerability THEN 'vulnerability'
+                           WHEN n:AttackPattern THEN 'attack_pattern'
+                           ELSE head(labels(n))
+                       END AS entity_type,
+                       coalesce(n.value, n.name, n.cve_id, n.technique_id, n.event_id) AS entity_id,
+                       coalesce(n.value, n.name, n.cve_id, n.technique_id, n.event_id) AS label,
+                       type(r) AS relationship,
+                       properties(n) AS properties
+                ORDER BY relationship, label
+                LIMIT $limit
+                """,
+                event_id=event_id,
+                limit=limit,
+            )
+            return [_record(row) for row in result]
+
     def attack_pattern(self, technique_id: str) -> dict[str, Any] | None:
         with self._driver.session() as session:
             result = session.run(

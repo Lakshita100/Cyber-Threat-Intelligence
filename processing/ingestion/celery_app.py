@@ -2,6 +2,7 @@ from celery import Celery
 
 from collectors.clearweb.config import ClearwebSettings
 from collectors.darknet_forum.config import DarknetForumSettings
+from collectors.darknet_paste.config import DarknetPasteSettings
 from collectors.darknet_sources.config import DarknetSourcesSettings
 from collectors.darkweb.config import DarkwebSettings
 from collectors.feodo.config import FeodoSettings
@@ -13,6 +14,7 @@ from .config import IngestionSettings
 settings = IngestionSettings()
 source_settings = DarknetSourcesSettings()
 forum_settings = DarknetForumSettings()
+paste_settings = DarknetPasteSettings()
 feodo_settings = FeodoSettings()
 clearweb_settings = ClearwebSettings()
 otx_settings = OtxSettings()
@@ -28,6 +30,7 @@ celery_app = Celery(
         "processing.ingestion.pipeline",
         "processing.persistence.tasks",
         "collectors.darknet_sources.tasks",
+        "collectors.darknet_paste.tasks",
         "collectors.darknet_forum.tasks",
         "collectors.feodo.tasks",
         "collectors.clearweb.tasks",
@@ -62,6 +65,10 @@ celery_app.conf.update(
         "darknet-investigate-migration": {
             "task": "collectors.darknet_sources.tasks.investigate_migration",
             "schedule": 1800.0,
+        },
+        "darknet-paste-collect": {
+            "task": "collectors.darknet_paste.tasks.collect_darknet_paste",
+            "schedule": paste_settings.schedule_interval_seconds,
         },
         "feodo-collect": {
             "task": "collectors.feodo.tasks.collect_feodo",

@@ -78,8 +78,9 @@ def collector_status() -> list[dict[str, Any]]:
         collectors.append(
             {
                 "name": "darknet_paste",
-                "enabled": bool(darknet_paste.seed_urls),
+                "enabled": darknet_paste.enabled and bool(darknet_paste.seed_urls),
                 "feed_urls": darknet_paste.seed_urls,
+                "schedule_interval_seconds": darknet_paste.schedule_interval_seconds,
                 "source_type": "darknet-paste",
             }
         )

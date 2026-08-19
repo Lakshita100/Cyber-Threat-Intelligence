@@ -10,4 +10,4 @@ router = APIRouter(prefix="/geo", tags=["geo"])
 
 @router.get("/distribution")
 def geo_distribution() -> dict:
-    return GeoService(settings.postgres_url).distribution()
+    return GeoService(settings.postgres_url, enabled=settings.geoip_enabled, base_url=settings.geoip_base_url).distribution()
