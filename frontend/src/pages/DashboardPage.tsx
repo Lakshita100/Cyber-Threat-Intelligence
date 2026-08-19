@@ -15,7 +15,7 @@ import {
   DashboardSummary,
   Distribution,
   Finding,
-  GeoDistribution,
+  GeoMarker,
   ThreatEvent,
   TopIoc,
   TrendPoint,
@@ -24,7 +24,7 @@ import {
   fetchDashboardSummary,
   fetchDashboardTopIocs,
   fetchDashboardTrends,
-  fetchGeoDistribution,
+  fetchGeoMarkers,
   fetchThreats,
   formatRelative,
   severityColor,
@@ -32,6 +32,7 @@ import {
 import { Card } from "../components/Card";
 import EmptyState from "../components/EmptyState";
 import { SeverityBadge } from "../components/Badges";
+import ThreatMapComponent from "../components/ThreatMap";
 
 const REFRESH_MS = 15_000;
 
@@ -40,24 +41,6 @@ const TREND_OPTIONS = [
   { label: "7 Days", hours: 168 },
   { label: "30 Days", hours: 720 },
 ];
-
-const COUNTRY_COORDS: Record<string, { x: number; y: number }> = {
-  US: { x: 155, y: 100 }, USA: { x: 155, y: 100 },
-  CN: { x: 480, y: 108 }, China: { x: 480, y: 108 },
-  RU: { x: 440, y: 68 }, Russia: { x: 440, y: 68 },
-  DE: { x: 310, y: 80 }, Germany: { x: 310, y: 80 },
-  NL: { x: 302, y: 76 }, Netherlands: { x: 302, y: 76 },
-  GB: { x: 292, y: 74 }, UK: { x: 292, y: 74 },
-  BR: { x: 215, y: 168 }, Brazil: { x: 215, y: 168 },
-  IN: { x: 435, y: 126 }, India: { x: 435, y: 126 },
-  JP: { x: 520, y: 100 }, Japan: { x: 520, y: 100 },
-  AU: { x: 510, y: 185 }, Australia: { x: 510, y: 185 },
-  CA: { x: 145, y: 68 }, Canada: { x: 145, y: 68 },
-  FR: { x: 303, y: 86 }, France: { x: 303, y: 86 },
-  UA: { x: 345, y: 78 }, Ukraine: { x: 345, y: 78 },
-  KP: { x: 508, y: 96 }, NorthKorea: { x: 508, y: 96 },
-  IR: { x: 390, y: 105 }, Iran: { x: 390, y: 105 },
-};
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -69,7 +52,8 @@ export default function DashboardPage() {
   const [topIocs, setTopIocs] = useState<TopIoc[]>([]);
   const [iocTab, setIocTab] = useState<string>("ips");
   const [news, setNews] = useState<ThreatEvent[]>([]);
-  const [geo, setGeo] = useState<GeoDistribution | null>(null);
+  const [markers, setMarkers] = useState<GeoMarker[]>([]);
+  const [markerError, setMarkerError] = useState<string | null>(null);
   const [aiQuery, setAiQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -77,14 +61,13 @@ export default function DashboardPage() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [s, t, d, r, iocs, threatNews, g] = await Promise.all([
+      const [s, t, d, r, iocs, threatNews] = await Promise.all([
         fetchDashboardSummary(),
         fetchDashboardTrends(trendHours),
         fetchDashboardDistribution(),
         fetchDashboardRecent(6),
         fetchDashboardTopIocs(10),
         fetchThreats({ limit: 4 }),
-        fetchGeoDistribution(),
       ]);
       setSummary(s);
       setTrends(t);
@@ -92,11 +75,17 @@ export default function DashboardPage() {
       setRecent(r);
       setTopIocs(iocs);
       setNews(threatNews.items);
-      setGeo(g);
     } catch (e) {
       setError(e instanceof Error ? e.message : "failed to load dashboard");
     } finally {
       setLoading(false);
+    }
+    try {
+      const g = await fetchGeoMarkers();
+      setMarkers(g.markers);
+      setMarkerError(null);
+    } catch {
+      setMarkerError("unavailable");
     }
   }, [trendHours]);
 
@@ -201,7 +190,7 @@ export default function DashboardPage() {
           {/* ── ROW 2: Threat Map | AI Assistant | Intelligence News ── */}
           <div className="dash-row">
             <Card title="Threat Map (Live)">
-              <MiniThreatMap geo={geo} />
+              <ThreatMapComponent variant="compact" markers={markers} error={markerError} />
             </Card>
 
             <Card title="AI Threat Assistant (Beta)">
@@ -495,87 +484,6 @@ function DistributionChartMock({ total }: { total: number }) {
             <span style={{ fontWeight: 700, fontFamily: "monospace" }}>{t.count}</span>
           </div>
         ))}
-      </div>
-    </div>
-  );
-}
-
-function MiniThreatMap({ geo }: { geo: GeoDistribution | null }) {
-  const points = (geo && geo.countries.length > 0)
-    ? geo.countries.map((c) => ({ name: c.country, count: c.count, coords: COUNTRY_COORDS[c.country] })).filter((p) => p.coords)
-    : [
-        { name: "US",  count: 42, coords: { x: 155, y: 100 } },
-        { name: "RU",  count: 28, coords: { x: 440, y: 68  } },
-        { name: "CN",  count: 35, coords: { x: 480, y: 108 } },
-        { name: "DE",  count: 12, coords: { x: 310, y: 80  } },
-        { name: "IN",  count: 18, coords: { x: 435, y: 126 } },
-        { name: "BR",  count: 8,  coords: { x: 215, y: 168 } },
-      ];
-
-  const getSeverityColor = (i: number) => ["#ff5b6e", "#f97316", "#ca8a04", "#4f8cff"][i % 4];
-
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      {/* Map canvas */}
-      <div style={{ position: "relative", background: "radial-gradient(ellipse at 50% 50%, #0d1e36 0%, #080f1a 100%)", borderRadius: 8, border: "1px solid #1a2941", overflow: "hidden", height: 170 }}>
-        {/* Zoom controls */}
-        <div style={{ position: "absolute", top: 6, left: 6, zIndex: 10, display: "flex", flexDirection: "column", gap: 2 }}>
-          {["+", "−"].map((z) => (
-            <button key={z} style={{ width: 20, height: 20, background: "#12213a", border: "1px solid #2a3d5a", color: "#8b95a8", borderRadius: 3, fontSize: 13, lineHeight: 1, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>{z}</button>
-          ))}
-        </div>
-
-        {/* SVG world map outline */}
-        <svg viewBox="0 0 600 220" style={{ width: "100%", height: "100%", opacity: 0.45 }} preserveAspectRatio="xMidYMid slice">
-          {/* North America */}
-          <path d="M40,50 L200,50 L220,90 L200,150 L160,180 L100,170 L60,130 L40,50Z" fill="#1a2e4a" stroke="#2a4060" strokeWidth="1" />
-          {/* South America */}
-          <path d="M160,160 L220,160 L240,200 L210,215 L175,210 L155,185Z" fill="#1a2e4a" stroke="#2a4060" strokeWidth="1" />
-          {/* Europe */}
-          <path d="M265,55 L350,55 L365,80 L340,100 L280,105 L260,80Z" fill="#1a2e4a" stroke="#2a4060" strokeWidth="1" />
-          {/* Africa */}
-          <path d="M270,110 L340,110 L355,155 L325,195 L280,195 L260,155Z" fill="#1a2e4a" stroke="#2a4060" strokeWidth="1" />
-          {/* Asia */}
-          <path d="M350,50 L540,50 L550,100 L520,140 L420,145 L360,120 L345,80Z" fill="#1a2e4a" stroke="#2a4060" strokeWidth="1" />
-          {/* Australia */}
-          <path d="M470,170 L545,170 L550,205 L490,210 L465,195Z" fill="#1a2e4a" stroke="#2a4060" strokeWidth="1" />
-          {/* Grid lines */}
-          <line x1="0" y1="110" x2="600" y2="110" stroke="#1a2e4a" strokeWidth="0.5" strokeDasharray="4,6" />
-          <line x1="300" y1="0" x2="300" y2="220" stroke="#1a2e4a" strokeWidth="0.5" strokeDasharray="4,6" />
-        </svg>
-
-        {/* Threat markers */}
-        {points.map((pt, i) => (
-          <div
-            key={`${pt.name}-${i}`}
-            title={`${pt.name}: ${pt.count} threats`}
-            style={{
-              position: "absolute",
-              left: `${(pt.coords!.x / 600) * 100}%`,
-              top: `${(pt.coords!.y / 220) * 100}%`,
-              transform: "translate(-50%, -50%)",
-              width: Math.min(8 + Math.floor(pt.count / 5), 16),
-              height: Math.min(8 + Math.floor(pt.count / 5), 16),
-              borderRadius: "50%",
-              background: getSeverityColor(i),
-              boxShadow: `0 0 8px ${getSeverityColor(i)}, 0 0 16px ${getSeverityColor(i)}44`,
-              cursor: "pointer",
-              zIndex: 5,
-            }}
-          />
-        ))}
-      </div>
-
-      {/* Legend */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <div style={{ display: "flex", gap: 10, fontSize: 10, color: "#8b95a8" }}>
-          {[["#ff5b6e", "Critical"], ["#f97316", "High"], ["#ca8a04", "Medium"], ["#4f8cff", "Low"]].map(([c, l]) => (
-            <span key={l} style={{ display: "flex", alignItems: "center", gap: 3 }}>
-              <span style={{ width: 7, height: 7, borderRadius: "50%", background: c, display: "inline-block" }} />{l}
-            </span>
-          ))}
-        </div>
-        <Link to="/threat-map" className="btn-link" style={{ fontSize: 10 }}>Full Map →</Link>
       </div>
     </div>
   );

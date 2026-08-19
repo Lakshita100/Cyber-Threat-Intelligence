@@ -2214,3 +2214,209 @@ body {
   }
 }
 
+/* ======================================================================= */
+/* Live Threat Map (Leaflet)                                               */
+/* ======================================================================= */
+.threat-map {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.threat-map-canvas {
+  position: relative;
+  border-radius: 8px;
+  border: 1px solid #1a2941;
+  overflow: hidden;
+  background: #0a1220;
+}
+.threat-map-compact .threat-map-canvas { height: 170px; }
+.threat-map-full .threat-map-canvas { height: 500px; }
+
+.threat-map-leaflet {
+  width: 100%;
+  height: 100%;
+  background: #0a1220;
+  font-family: inherit;
+}
+.threat-map-leaflet .leaflet-control-zoom {
+  border: 1px solid #2a3d5a;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+.threat-map-leaflet .leaflet-control-zoom a {
+  background: #12213a;
+  color: #aeb9cb;
+  border-bottom: 1px solid #2a3d5a;
+  width: 22px;
+  height: 22px;
+  line-height: 22px;
+}
+.threat-map-leaflet .leaflet-control-zoom a:hover {
+  background: #1a2c4e;
+  color: #fff;
+}
+.threat-map-leaflet .leaflet-control-zoom a.leaflet-disabled {
+  background: #0d1830;
+  color: #4a5a75;
+}
+.threat-map-leaflet .leaflet-control-attribution {
+  background: rgba(10, 18, 32, 0.72);
+  color: #5a6a85;
+  font-size: 8px;
+}
+.threat-map-leaflet .leaflet-control-attribution a {
+  color: #718dff;
+}
+
+/* Threat markers */
+.threat-marker-icon { background: transparent; border: none; }
+.threat-marker {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--marker-color, #6b7280);
+  border: 2px solid rgba(240, 246, 255, 0.9);
+  box-shadow: 0 0 6px var(--marker-color, #6b7280);
+}
+.threat-marker.critical {
+  animation: threat-pulse 1.8s ease-out infinite;
+}
+@keyframes threat-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.6), 0 0 8px #dc2626; }
+  70% { box-shadow: 0 0 0 9px rgba(220, 38, 38, 0), 0 0 8px #dc2626; }
+  100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0), 0 0 8px #dc2626; }
+}
+
+/* Cluster markers */
+.threat-cluster-icon { background: transparent; border: none; }
+.threat-cluster {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(31, 51, 108, 0.92);
+  border: 2px solid #5b8cff;
+  color: #e7ecfa;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 12px rgba(70, 110, 255, 0.35);
+}
+.marker-cluster { background: transparent; }
+.marker-cluster-small, .marker-cluster-medium, .marker-cluster-large {
+  background: rgba(31, 51, 108, 0.92);
+  border: 2px solid #5b8cff;
+}
+
+/* Map overlays */
+.threat-map-error,
+.threat-map-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 12px;
+  color: #aeb9cb;
+  font-size: 12px;
+  background: rgba(10, 18, 32, 0.82);
+  z-index: 500;
+  pointer-events: none;
+}
+.threat-map-error { color: #ff8b97; }
+.threat-map-tiles-warn {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 6px;
+  z-index: 500;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid #2a3d5a;
+  color: #8b95a8;
+  font-size: 10px;
+  border-radius: 5px;
+  padding: 4px 8px;
+  pointer-events: none;
+}
+
+/* Footer / legend */
+.threat-map-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.threat-map-legend {
+  display: flex;
+  gap: 10px;
+  font-size: 10px;
+  color: #8b95a8;
+}
+.threat-legend-item {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.threat-legend-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+/* Popups */
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: #0f1624;
+  color: #dbe3f0;
+  border: 1px solid #2a3548;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.leaflet-popup-content-wrapper {
+  border-radius: 8px;
+}
+.leaflet-popup-content {
+  margin: 12px 14px;
+  min-width: 200px;
+}
+.threat-popup-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.threat-popup-title {
+  font-size: 12px;
+  font-weight: 800;
+  margin-bottom: 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.threat-popup-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+}
+.threat-popup-row span {
+  color: #8b95a8;
+  flex-shrink: 0;
+}
+.threat-popup-row b {
+  color: #e5e9f0;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.threat-popup-link {
+  margin-top: 6px;
+  color: #718dff;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.threat-popup-link:hover { text-decoration: underline; }
+.leaflet-container a.threat-popup-link { color: #718dff; }
+
+

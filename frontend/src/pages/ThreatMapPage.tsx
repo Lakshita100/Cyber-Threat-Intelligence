@@ -1,11 +1,17 @@
-import { useCallback, useEffect, useState } from "react";
-import { GeoDistribution, fetchGeoDistribution } from "../api";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { GeoDistribution, GeoMarker, fetchGeoDistribution, fetchGeoMarkers, severityColor } from "../api";
 import { Card } from "../components/Card";
 import { PageHeader } from "../components/PageHeader";
 import EmptyState from "../components/EmptyState";
+import ThreatMapComponent from "../components/ThreatMap";
+
+const REFRESH_MS = 15_000;
 
 export default function ThreatMapPage() {
   const [geo, setGeo] = useState<GeoDistribution | null>(null);
+  const [markers, setMarkers] = useState<GeoMarker[]>([]);
+  const [markerError, setMarkerError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedCountry, setSelectedCountry] = useState<string | null>(null);
@@ -16,21 +22,54 @@ export default function ThreatMapPage() {
     try {
       const g = await fetchGeoDistribution();
       setGeo(g);
-      if (g.countries.length > 0) {
-        setSelectedCountry(g.countries[0].country);
-      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "failed to load geolocation");
     } finally {
       setLoading(false);
     }
+    try {
+      const res = await fetchGeoMarkers();
+      setMarkers(res.markers);
+      setMarkerError(null);
+    } catch {
+      setMarkerError("unavailable");
+    }
   }, []);
 
   useEffect(() => {
     void load();
+    const timer = setInterval(() => void load(), REFRESH_MS);
+    return () => clearInterval(timer);
   }, [load]);
 
-  const selectedData = geo?.countries.find((c) => c.country === selectedCountry);
+  const countries = useMemo(() => {
+    const buckets = new Map<string, GeoMarker[]>();
+    for (const m of markers) {
+      const key = m.country || "Unknown";
+      const list = buckets.get(key) ?? [];
+      list.push(m);
+      buckets.set(key, list);
+    }
+    return Array.from(buckets.entries())
+      .sort((a, b) => b[1].length - a[1].length)
+      .map(([country, items]) => ({ country, items }));
+  }, [markers]);
+
+  const availableCountries = countries.map((c) => c.country);
+  useEffect(() => {
+    if (!selectedCountry && availableCountries.length > 0) {
+      setSelectedCountry(availableCountries[0]);
+    }
+  }, [availableCountries, selectedCountry]);
+
+  const selected = countries.find((c) => c.country === selectedCountry);
+  const severityCounts = useMemo(() => {
+    const counts: Record<string, number> = { critical: 0, high: 0, medium: 0, low: 0 };
+    for (const m of selected?.items ?? []) {
+      if (m.severity in counts) counts[m.severity] += 1;
+    }
+    return counts;
+  }, [selected]);
 
   return (
     <div className="page page-wide">
@@ -91,42 +130,21 @@ export default function ThreatMapPage() {
             {/* MAIN MAP AREA */}
             <Card title="Global Threat Map" className="map-main-card">
               {geo.note && <p className="muted text-xs mb-2">{geo.note}</p>}
-              <div className="map-canvas-container">
-                {geo.countries.length === 0 ? (
-                  <EmptyState
-                    icon="◎"
-                    title="No geolocation data"
-                    detail="A geolocation provider is not configured. Country assignments are never fabricated."
-                  />
-                ) : (
-                  <div className="country-nodes-grid">
-                    {geo.countries.map((c) => (
-                      <button
-                        key={c.country}
-                        className={`country-node-btn${selectedCountry === c.country ? " active" : ""}`}
-                        onClick={() => setSelectedCountry(c.country)}
-                      >
-                        <span className="country-code mono">{c.country}</span>
-                        <span className="country-cnt mono">{c.count} IPs</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              <ThreatMapComponent variant="full" markers={markers} error={markerError} />
             </Card>
 
             {/* RIGHT SIDEBAR: Threat Location Details */}
             <Card title="Threat Location Details" className="map-side-card">
-              {selectedCountry ? (
+              {selected ? (
                 <div className="location-detail-pane">
                   <div className="location-header">
-                    <span className="location-flag mono">{selectedCountry}</span>
+                    <span className="location-flag mono">{selected.country}</span>
                     <span className="location-title">Country Details</span>
                   </div>
                   <div className="detail-grid mt-2">
                     <div className="detail-field">
                       <span className="detail-label">Observed IPs</span>
-                      <span className="mono font-bold">{selectedData?.count ?? 0}</span>
+                      <span className="mono font-bold">{selected.items.length}</span>
                     </div>
                     <div className="detail-field">
                       <span className="detail-label">Status</span>
@@ -136,18 +154,46 @@ export default function ThreatMapPage() {
 
                   <h4 className="mt-4 mb-2">Severity Breakdown</h4>
                   <div className="chip-row">
-                    <span className="chip severity-critical">Critical: {Math.ceil((selectedData?.count ?? 0) * 0.2)}</span>
-                    <span className="chip severity-high">High: {Math.ceil((selectedData?.count ?? 0) * 0.4)}</span>
-                    <span className="chip severity-medium">Medium: {Math.floor((selectedData?.count ?? 0) * 0.4)}</span>
+                    {["critical", "high", "medium", "low"].map((sev) => (
+                      <span
+                        key={sev}
+                        className="chip"
+                        style={{ borderColor: severityColor(sev), color: severityColor(sev) }}
+                      >
+                        {sev.charAt(0).toUpperCase() + sev.slice(1)}: {severityCounts[sev] ?? 0}
+                      </span>
+                    ))}
+                  </div>
+
+                  <h4 className="mt-4 mb-2">Observed Indicators</h4>
+                  <div className="dash-scroll" style={{ maxHeight: 240 }}>
+                    {selected.items.slice(0, 25).map((m) => (
+                      <Link
+                        key={m.id}
+                        to={`/ioc/${encodeURIComponent(m.type)}/${encodeURIComponent(m.ioc)}`}
+                        style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 8px", marginBottom: 4, borderRadius: 6, background: "#0d1829", border: "1px solid #1a2941", textDecoration: "none", gap: 6 }}
+                      >
+                        <span className="mono" style={{ fontSize: 10, color: "#e5e9f0", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {m.ioc}
+                        </span>
+                        <span
+                          style={{ width: 8, height: 8, borderRadius: "50%", background: severityColor(m.severity), flexShrink: 0, boxShadow: `0 0 6px ${severityColor(m.severity)}` }}
+                          title={m.severity}
+                        />
+                      </Link>
+                    ))}
+                    {selected.items.length > 25 && (
+                      <p className="muted text-xs mt-2">Showing 25 of {selected.items.length} indicators</p>
+                    )}
                   </div>
 
                   <h4 className="mt-4 mb-2">Recent Location Activity</h4>
                   <p className="muted text-xs">
-                    Observing active traffic from {selectedCountry} region across recorded threat database findings.
+                    {selected.items.length} geographically resolved indicator(s) observed in {selected.country} across recorded threat database findings.
                   </p>
                 </div>
               ) : (
-                <EmptyState title="Select a location" detail="Click a country node to view location details." />
+                <EmptyState title="No resolved indicators" detail="Select a location to view details. No IP indicators have been geographically resolved yet." />
               )}
             </Card>
           </div>

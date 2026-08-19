@@ -15,6 +15,7 @@ vi.mock("../api", async (importOriginal) => {
     fetchDashboardTopIocs: vi.fn(),
     fetchThreats: vi.fn(),
     fetchGeoDistribution: vi.fn(),
+    fetchGeoMarkers: vi.fn(),
     fetchAiInsights: vi.fn(),
     fetchKnowledge: vi.fn(),
   };
@@ -50,6 +51,7 @@ describe("DashboardPage", () => {
     vi.mocked(api.fetchDashboardTopIocs).mockReset();
     vi.mocked(api.fetchThreats).mockReset();
     vi.mocked(api.fetchGeoDistribution).mockReset();
+    vi.mocked(api.fetchGeoMarkers).mockReset();
     vi.mocked(api.fetchAiInsights).mockReset();
     vi.mocked(api.fetchKnowledge).mockReset();
 
@@ -67,6 +69,7 @@ describe("DashboardPage", () => {
       unresolved: 0,
       countries: [],
     });
+    vi.mocked(api.fetchGeoMarkers).mockResolvedValue({ provider: null, note: "none", count: 0, markers: [] });
     vi.mocked(api.fetchAiInsights).mockResolvedValue({
       generated_at: "2026-08-14T00:00:00+00:00",
       window_hours: 24,
