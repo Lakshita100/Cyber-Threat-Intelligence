@@ -55,7 +55,7 @@ export default function ReportsPage() {
       setNotice(null);
       try {
         const report = await generateReport({ report_type: reportType, hours, ioc_type: iocType, ioc_value: iocValue });
-        setNotice(`Report generated from real findings (${report.content.total_threats ?? "?"} threats).`);
+        setNotice(`Report generated from real findings (${report.content?.total_threats ?? "?"} threats).`);
         setSelected(report);
         await load();
       } catch (e) {
@@ -144,7 +144,7 @@ export default function ReportsPage() {
             </thead>
             <tbody>
               {reports.map((r) => {
-                const c = r.content as Record<string, unknown>;
+                const c = (r.content ?? {}) as Record<string, unknown>;
                 return (
                   <tr key={r.id}>
                     <td className="mono">#REP-{r.id}</td>
@@ -174,7 +174,7 @@ export default function ReportsPage() {
 }
 
 function ReportView({ report }: { report: Report }) {
-  const c = report.content as Record<string, unknown>;
+  const c = (report.content ?? {}) as Record<string, unknown>;
   const severity = (c.severity_breakdown as Record<string, number>) ?? {};
   const types = (c.indicator_type_breakdown as Record<string, number>) ?? {};
   const iocs = (c.top_iocs as Array<Record<string, unknown>>) ?? [];

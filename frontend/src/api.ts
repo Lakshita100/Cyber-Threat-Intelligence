@@ -105,6 +105,40 @@ export interface IocSearchResult {
     severity: string;
     created_at: string;
   }>;
+  detected_type?: string | null;
+  normalized?: string;
+}
+
+export interface IocTypeStat {
+  type: string;
+  count: number;
+  examples: string[];
+}
+
+export interface RecentIoc {
+  indicator_type: string;
+  indicator_value: string;
+  occurrences: number;
+  risk_score: number | null;
+  severity: string | null;
+  sources: string[];
+  source_name: string | null;
+  last_seen: string | null;
+}
+
+export interface IocStats {
+  total_iocs: number;
+  total_findings: number;
+  by_type: IocTypeStat[];
+  recent: RecentIoc[];
+}
+
+export interface IocSuggestion {
+  indicator_type: string;
+  indicator_value: string;
+  occurrences: number;
+  max_risk: number | null;
+  last_seen: string | null;
 }
 
 export interface IocDetail {
@@ -198,7 +232,7 @@ export interface KnowledgeArticle {
   category: string;
   title: string;
   summary: string;
-  body?: string[];
+  body?: string;
   references?: string[];
 }
 
@@ -358,8 +392,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`;
     try {
-      const body = (await res.json()) as { detail?: string };
-      if (body.detail) detail = String(body.detail);
+      const body = (await res.json()) as { detail?: unknown };
+      if (typeof body.detail === "string") {
+        detail = body.detail;
+      } else if (Array.isArray(body.detail)) {
+        detail = body.detail
+          .map((d) =>
+            typeof d === "object" && d !== null && "msg" in d ? String((d as { msg: unknown }).msg) : String(d),
+          )
+          .join("; ");
+      } else if (body.detail != null) {
+        detail = JSON.stringify(body.detail);
+      }
     } catch {
       // ignore parse errors
     }
@@ -417,6 +461,14 @@ export function searchIocs(
   return request<IocSearchResult>(
     `/iocs/search${queryString({ q, indicator_type: indicatorType, limit })}`,
   );
+}
+
+export function fetchIocStats(): Promise<IocStats> {
+  return request<IocStats>("/iocs/stats");
+}
+
+export function fetchIocSuggestions(q: string, limit = 8): Promise<{ items: IocSuggestion[] }> {
+  return request<{ items: IocSuggestion[] }>(`/iocs/suggest${queryString({ q, limit })}`);
 }
 
 export function fetchIocDetail(type: string, value: string): Promise<IocDetail> {

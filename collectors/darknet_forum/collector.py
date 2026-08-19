@@ -1,10 +1,17 @@
 """Darknet Forum Collector — orchestrates safe forum harvesting.
 
 The collector is a controlled, respectful crawler, not an uncontrolled
-scraper: only explicitly configured forum URLs are fetched, pagination is
-followed only within the same forum host, and the number of pages per forum
-per run is bounded by ``max_pages_per_forum``.
+scraper: explicitly configured forum URLs are fetched, pagination is followed
+only within the same forum host, and the number of pages per forum per run is
+bounded by ``max_pages_per_forum``.
+
+When no forum URLs are configured but ``search_query`` is set, candidate onion
+forum pages are discovered through the built-in onion search engines (the
+"robin"-derived darkweb search) and the same bounded fetch/parse pipeline is
+applied to each discovered page.
 """
+
+from collections.abc import Callable
 
 import structlog
 
@@ -20,7 +27,6 @@ from .config import DarknetForumSettings
 from .errors import (
     CollectorError,
     FetchError,
-    InvalidConfigurationError,
     InvalidUrlError,
     TorUnavailableError,
 )
@@ -35,10 +41,10 @@ logger = structlog.get_logger(__name__)
 class DarknetForumCollector:
     """Pipeline orchestrator for the Darknet Forum collector.
 
-    Flow: Tor check -> fetch forum page -> parse posts -> sanitize -> IOC
-    extraction -> defang -> deduplicate -> normalize -> publish. Pagination is
-    followed only when the next link stays on the same forum host and the page
-    budget allows it.
+    Flow: Tor check -> resolve/discover forum pages -> fetch forum page ->
+    parse posts -> sanitize -> IOC extraction -> defang -> deduplicate ->
+    normalize -> publish. Pagination is followed only when the next link stays
+    on the same forum host and the page budget allows it.
     """
 
     name = "darknet_forum"
@@ -47,6 +53,7 @@ class DarknetForumCollector:
         self,
         settings: DarknetForumSettings,
         deduplicator: Deduplicator | RedisDeduplicator | None = None,
+        searcher: Callable[[str], list[str]] | None = None,
     ) -> None:
         self.settings = settings
         self.fetcher = ForumFetcher(settings)
@@ -56,11 +63,17 @@ class DarknetForumCollector:
         self.defender = Defender()
         self.deduplicator = deduplicator or RedisDeduplicator(settings)
         self.publisher = ForumPublisher(settings)
+        #: Optional ``(query: str) -> list[str]`` discovery hook used when no
+        #: explicit forums are configured. Defaults to the onion search-engine
+        #: query (robin-derived) built from the settings.
+        self._searcher = searcher
 
     def collect(self) -> list[ObservationEvent]:
         self._ensure_tor()
 
         forums = self._resolve_forums()
+        if not forums:
+            forums = self._discover_forums()
         if not forums:
             logger.info("darknet_forum_no_forums_configured")
             return []
@@ -97,13 +110,63 @@ class DarknetForumCollector:
                 for entry in self.settings.forums
                 if str(entry.get("url", "")).strip()
             ]
-        urls = self.settings.forum_urls
-        if not urls:
-            raise InvalidConfigurationError(
-                "no forum sources configured (DARKNET_FORUM_FORUMS or "
-                "DARKNET_FORUM_FORUM_URLS)"
+        return [
+            (self._derive_name(url), url)
+            for url in self.settings.forum_urls
+            if str(url).strip()
+        ]
+
+    def _discover_forums(self) -> list[tuple[str, str]]:
+        """Discover candidate forum pages through onion search engines."""
+        query = self.settings.search_query.strip()
+        if not query:
+            return []
+        if self._searcher is not None:
+            links = list(self._searcher(query))
+        else:
+            links = self._default_searcher(query)
+        forums: list[tuple[str, str]] = []
+        seen: set[str] = set()
+        limit = max(1, self.settings.max_discovered_pages)
+        for url in links:
+            clean = str(url or "").strip().rstrip("/")
+            if not clean or clean in seen:
+                continue
+            seen.add(clean)
+            forums.append((self._derive_name(clean), clean))
+            if len(forums) >= limit:
+                break
+        if forums:
+            logger.info(
+                "darknet_forum_discovered",
+                query=query,
+                count=len(forums),
             )
-        return [(self._derive_name(url), url) for url in urls]
+        return forums
+
+    def _default_searcher(self, query: str) -> list[str]:
+        """Query the built-in onion search engines for candidate forum pages.
+
+        Reuses the robin-derived search client from the darkweb collector with
+        the forum collector's Tor/network settings.
+        """
+        from collectors.darkweb.config import DarkwebSettings
+        from collectors.darkweb.fetcher import TorFetcher
+        from collectors.darkweb.search import (
+            DEFAULT_SEARCH_ENGINES,
+            OnionSearchParser,
+            SearchEngineClient,
+        )
+
+        dw = DarkwebSettings(
+            tor_socks_url=self.settings.tor_socks_url,
+            request_timeout_seconds=self.settings.request_timeout_seconds,
+            max_response_size_bytes=self.settings.max_response_size_bytes,
+            max_retries=self.settings.max_retries,
+            retry_backoff_seconds=self.settings.retry_backoff_seconds,
+        )
+        client = SearchEngineClient(dw, TorFetcher(dw), OnionSearchParser())
+        return [r.link for r in client.search(DEFAULT_SEARCH_ENGINES, query)]
 
     @staticmethod
     def _derive_name(url: str) -> str:

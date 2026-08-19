@@ -1,4 +1,3 @@
-import { useState, useEffect } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import TopBar from "./TopBar";
 
@@ -15,19 +14,9 @@ const NAV = [
 ];
 
 export default function AppShell() {
-  const [darkMode, setDarkMode] = useState(true);
-
-  useEffect(() => {
-    if (darkMode) {
-      document.body.classList.remove("light-theme");
-    } else {
-      document.body.classList.add("light-theme");
-    }
-  }, [darkMode]);
-
   return (
     <div className="shell">
-      <aside className="sidebar flex flex-col justify-between">
+      <aside className="sidebar">
         <div>
           <div className="brand">
             <span className="brand-mark">🛡️</span>
@@ -48,16 +37,6 @@ export default function AppShell() {
               </NavLink>
             ))}
           </nav>
-        </div>
-
-        {/* BOTTOM DARK MODE TOGGLE */}
-        <div className="sidebar-bottom p-3 border-t border-border">
-          <button
-            className="theme-toggle-btn w-full btn-secondary text-xs flex items-center justify-center gap-2 py-2 rounded"
-            onClick={() => setDarkMode((prev) => !prev)}
-          >
-            <span>{darkMode ? "🌙 Dark Mode" : "☀️ Light Mode"}</span>
-          </button>
         </div>
       </aside>
 

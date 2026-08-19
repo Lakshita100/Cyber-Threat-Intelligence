@@ -38,6 +38,13 @@ class DarknetForumSettings(BaseSettings):
     #: Optional JSON array of {"name": ..., "url": ...} for explicit source
     #: identities; overrides ``forum_urls`` when both are set.
     forums: list[dict[str, str]] = []
+    #: When set and no explicit ``forums``/``forum_urls`` are configured, the
+    #: collector discovers candidate onion forum pages by querying the built-in
+    #: onion search engines (ported from the archived "robin" tool) with this
+    #: query, then fetches and parses the discovered pages.
+    search_query: str = ""
+    #: Upper bound on discovered forum pages fetched per run.
+    max_discovered_pages: int = 5
     #: Upper bound on the number of pages followed per forum per run. The
     #: collector only follows same-host pagination links, so this caps the
     #: crawl and prevents uncontrolled crawling.
