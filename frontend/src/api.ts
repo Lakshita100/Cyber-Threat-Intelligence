@@ -392,8 +392,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`;
     try {
-      const body = (await res.json()) as { detail?: string };
-      if (body.detail) detail = String(body.detail);
+      const body = (await res.json()) as { detail?: unknown };
+      if (typeof body.detail === "string") {
+        detail = body.detail;
+      } else if (Array.isArray(body.detail)) {
+        detail = body.detail
+          .map((d) =>
+            typeof d === "object" && d !== null && "msg" in d ? String((d as { msg: unknown }).msg) : String(d),
+          )
+          .join("; ");
+      } else if (body.detail != null) {
+        detail = JSON.stringify(body.detail);
+      }
     } catch {
       // ignore parse errors
     }

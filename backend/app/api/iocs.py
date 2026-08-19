@@ -14,12 +14,12 @@ def _search() -> IOCSearch:
 
 @router.get("/search")
 def ioc_search(
-    q: str,
+    q: str | None = None,
     indicator_type: str | None = None,
     limit: int = Query(20, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ) -> dict:
-    return _search().search(q, indicator_type=indicator_type, limit=limit, offset=offset)
+    return _search().search(q or "", indicator_type=indicator_type, limit=limit, offset=offset)
 
 
 @router.get("/stats")

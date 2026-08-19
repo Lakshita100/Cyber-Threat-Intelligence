@@ -250,10 +250,19 @@ def test_search(monkeypatch):
     assert response.json()["count"] == 1
 
 
-def test_search_requires_query(monkeypatch):
+def test_search_without_query_allowed(monkeypatch):
     monkeypatch.setattr(iocs_api, "_search", lambda: _fake_search())
     response = TestClient(app).get("/iocs/search")
-    assert response.status_code == 422
+    assert response.status_code == 200
+
+
+def test_search_browse_mode_no_query_with_type(monkeypatch):
+    monkeypatch.setattr(iocs_api, "_search", lambda: _fake_search())
+    response = TestClient(app).get(
+        "/iocs/search", params={"indicator_type": "ipv4", "limit": 20}
+    )
+    assert response.status_code == 200
+    assert response.json()["count"] == 1
 
 
 def test_ioc_detail_found(monkeypatch):
