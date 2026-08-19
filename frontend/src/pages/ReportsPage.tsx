@@ -5,7 +5,14 @@ import { Card } from "../components/Card";
 import { PageHeader } from "../components/PageHeader";
 import EmptyState from "../components/EmptyState";
 
-const REPORT_TYPES = ["daily", "weekly", "incident", "ioc"];
+const REPORT_TYPES = [
+  { key: "daily", label: "Daily Intelligence" },
+  { key: "weekly", label: "Weekly Intelligence" },
+  { key: "incident", label: "Incident Report" },
+  { key: "ioc", label: "IOC Investigation" },
+  { key: "threat_actor", label: "Threat Actor Report" },
+  { key: "campaign", label: "Campaign Report" },
+];
 
 export default function ReportsPage() {
   const [reports, setReports] = useState<Report[]>([]);
@@ -76,20 +83,20 @@ export default function ReportsPage() {
   }, []);
 
   return (
-    <div className="page">
+    <div className="page page-wide">
       <PageHeader
-        title="Reports"
+        title="Reports Management Workspace"
         subtitle="Generated from real persisted findings — no fabricated numbers"
         actions={
-          <div className="btn-row">
+          <div className="btn-row flex-wrap">
             {REPORT_TYPES.map((t) => (
               <button
-                key={t}
+                key={t.key}
                 className="btn-primary"
                 disabled={generating}
-                onClick={() => void onGenerate(t, 168)}
+                onClick={() => void onGenerate(t.key, 168)}
               >
-                {generating ? "…" : `Generate ${t}`}
+                {generating ? "…" : `+ Generate ${t.label}`}
               </button>
             ))}
           </div>
@@ -101,52 +108,63 @@ export default function ReportsPage() {
       {loading && <div className="banner">Loading reports…</div>}
 
       {selected && (
-        <Card title={selected.title} className="span-2">
+        <Card title={`CTI Report Preview: ${selected.title}`} className="span-2 mb-4">
           <ReportView report={selected} />
-          <div className="btn-row">
+          <div className="btn-row mt-4">
             <button className="btn-primary" onClick={() => void onExport(selected)}>
-              Export CSV
+              Export CSV Document
+            </button>
+            <button className="btn-secondary" onClick={() => window.print()}>
+              Print PDF Report
+            </button>
+            <button className="btn-secondary" onClick={() => setSelected(null)}>
+              Close Preview
             </button>
           </div>
         </Card>
       )}
 
       {!loading && reports.length === 0 && !selected && (
-        <EmptyState title="No reports yet" detail="Generate a daily, weekly, incident, or IOC report." />
+        <EmptyState title="No reports yet" detail="Generate a daily, weekly, incident, or IOC investigation report." />
       )}
 
       {reports.length > 0 && (
         <div className="table-wrap">
-          <div className="table-toolbar">{reports.length} saved report(s)</div>
+          <div className="table-toolbar">{reports.length} saved intelligence report(s)</div>
           <table className="findings-table">
             <thead>
               <tr>
-                <th>ID</th>
+                <th>Report ID</th>
                 <th>Type</th>
                 <th>Title</th>
                 <th>Period</th>
+                <th>Threat Count</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              {reports.map((r) => (
-                <tr key={r.id}>
-                  <td className="mono">{r.id}</td>
-                  <td className="mono">{r.report_type}</td>
-                  <td>{r.title}</td>
-                  <td className="muted">
-                    {r.period_start ? new Date(r.period_start).toLocaleDateString() : "—"}
-                  </td>
-                  <td>
-                    <button className="btn-link" onClick={() => setSelected(r)}>
-                      View
-                    </button>
-                    <button className="btn-link" onClick={() => void onExport(r)}>
-                      CSV
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {reports.map((r) => {
+                const c = r.content as Record<string, unknown>;
+                return (
+                  <tr key={r.id}>
+                    <td className="mono">#REP-{r.id}</td>
+                    <td className="mono">{r.report_type}</td>
+                    <td className="font-bold">{r.title}</td>
+                    <td className="muted">
+                      {r.period_start ? new Date(r.period_start).toLocaleDateString() : "—"}
+                    </td>
+                    <td className="mono">{String(c.total_threats ?? "—")}</td>
+                    <td>
+                      <button className="btn-link" onClick={() => setSelected(r)}>
+                        View Document
+                      </button>
+                      <button className="btn-link" onClick={() => void onExport(r)}>
+                        Export CSV
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -164,62 +182,107 @@ function ReportView({ report }: { report: Report }) {
   const actions = (c.recommended_actions as Array<{ priority: string; action: string }>) ?? [];
 
   return (
-    <div className="report-body">
-      <div className="stats-grid small">
-        <div className="stat">
-          <div className="stat-label">Threats</div>
-          <div className="stat-value">{String(c.total_threats ?? "—")}</div>
+    <div className="cti-report-document card p-6">
+      <div className="report-header-banner flex justify-between border-b pb-4 mb-4">
+        <div>
+          <h2 className="text-xl font-bold uppercase tracking-wide">Cyber Threat Intelligence Report</h2>
+          <div className="mono text-xs muted">{report.title} · Document Ref #REP-{report.id}</div>
         </div>
-        {Object.entries(severity).map(([k, v]) => (
-          <div className="stat" key={k}>
-            <div className="stat-label">{k}</div>
-            <div className="stat-value">{String(v)}</div>
-          </div>
-        ))}
+        <div className="text-right mono text-xs muted">
+          <div>Generated: {new Date().toLocaleDateString()}</div>
+          <div>Classification: TLP:AMBER</div>
+        </div>
       </div>
 
-      {(c.risk_assessment as string | undefined) && (
-        <p className="muted">{String(c.risk_assessment)}</p>
-      )}
-      {Object.keys(types).length > 0 && (
-        <div className="chip-row">
-          {Object.entries(types).map(([k, v]) => (
-            <span className="chip" key={k}>
-              {k}: {String(v)}
-            </span>
+      {/* EXECUTIVE SUMMARY */}
+      <section className="report-doc-section mb-6">
+        <h3 className="text-md font-bold uppercase border-b pb-1 mb-2">1. Executive Summary</h3>
+        <p className="text-sm">
+          This intelligence report synthesizes recorded findings collected across active platform sources.
+          Total threat count evaluated: <span className="mono font-bold">{String(c.total_threats ?? 0)}</span> indicators.
+        </p>
+      </section>
+
+      {/* THREAT OVERVIEW & SEVERITY */}
+      <section className="report-doc-section mb-6">
+        <h3 className="text-md font-bold uppercase border-b pb-1 mb-2">2. Threat Overview & Severity Distribution</h3>
+        <div className="stats-grid small mb-3">
+          <div className="stat">
+            <div className="stat-label">Total Threat Findings</div>
+            <div className="stat-value">{String(c.total_threats ?? "—")}</div>
+          </div>
+          {Object.entries(severity).map(([k, v]) => (
+            <div className="stat" key={k}>
+              <div className="stat-label">{k}</div>
+              <div className="stat-value">{String(v)}</div>
+            </div>
           ))}
         </div>
-      )}
-
-      {iocs.length > 0 && (
-        <>
-          <h4 className="section-h">Top IOCs</h4>
-          <ul className="ref-list">
-            {iocs.map((i, idx) => (
-              <li key={idx} className="mono">
-                {String(i.indicator_type)} · {String(i.indicator_value)} · risk {String(i.max_risk)}
-              </li>
+        {Object.keys(types).length > 0 && (
+          <div className="chip-row">
+            {Object.entries(types).map(([k, v]) => (
+              <span className="chip" key={k}>
+                {k}: {String(v)}
+              </span>
             ))}
-          </ul>
-        </>
+          </div>
+        )}
+      </section>
+
+      {/* IMPORTANT IOCS */}
+      {iocs.length > 0 && (
+        <section className="report-doc-section mb-6">
+          <h3 className="text-md font-bold uppercase border-b pb-1 mb-2">3. Important Indicators of Compromise (IOCs)</h3>
+          <table className="findings-table">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Indicator Value</th>
+                <th>Risk Score</th>
+              </tr>
+            </thead>
+            <tbody>
+              {iocs.map((i, idx) => (
+                <tr key={idx}>
+                  <td className="mono">{String(i.indicator_type)}</td>
+                  <td className="mono font-bold">{String(i.indicator_value)}</td>
+                  <td className="mono">{String(i.max_risk)}/100</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
       )}
 
+      {/* SOURCES & PROVENANCE */}
       {sources.length > 0 && (
-        <>
-          <h4 className="section-h">Sources</h4>
+        <section className="report-doc-section mb-6">
+          <h3 className="text-md font-bold uppercase border-b pb-1 mb-2">4. Data Sources & Provenance</h3>
           <div className="chip-row">
             {sources.map((s) => (
-              <span className="chip" key={s}>
+              <span className="chip mono" key={s}>
                 {s}
               </span>
             ))}
           </div>
-        </>
+        </section>
       )}
 
-      {actions.length > 0 && (
-        <>
-          <h4 className="section-h">Recommended actions</h4>
+      {/* THREAT ACTORS & CAMPAIGNS */}
+      <section className="report-doc-section mb-6">
+        <h3 className="text-md font-bold uppercase border-b pb-1 mb-2">5. Threat Actors & Campaigns</h3>
+        <p className="muted text-xs">
+          No evidence-backed Threat Actor or Campaign profiles attached to these indicators. Unverified attribution models are excluded.
+        </p>
+      </section>
+
+      {/* RISK ASSESSMENT & RECOMMENDED ACTIONS */}
+      <section className="report-doc-section mb-6">
+        <h3 className="text-md font-bold uppercase border-b pb-1 mb-2">6. Risk Assessment & Recommended Actions</h3>
+        {(c.risk_assessment as string | undefined) && (
+          <p className="text-sm mb-3">{String(c.risk_assessment)}</p>
+        )}
+        {actions.length > 0 && (
           <ul className="ref-list">
             {actions.map((a, i) => (
               <li key={i}>
@@ -227,8 +290,16 @@ function ReportView({ report }: { report: Report }) {
               </li>
             ))}
           </ul>
-        </>
-      )}
+        )}
+      </section>
+
+      {/* APPENDIX / EVIDENCE */}
+      <section className="report-doc-section">
+        <h3 className="text-md font-bold uppercase border-b pb-1 mb-2">7. Appendix & Evidence Log</h3>
+        <p className="muted text-xs">
+          All findings and raw record IDs are indexed in the OSINT CTI Platform PostgreSQL database.
+        </p>
+      </section>
     </div>
   );
 }

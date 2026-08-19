@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Alert, fetchAlerts, fetchUnresolvedAlerts, updateAlertStatus } from "../api";
+import { Link, useNavigate } from "react-router-dom";
+import { Alert, createCase, fetchAlerts, fetchUnresolvedAlerts, updateAlertStatus } from "../api";
 import { PageHeader } from "../components/PageHeader";
 import { SeverityBadge, StatusBadge } from "../components/Badges";
 import EmptyState from "../components/EmptyState";
@@ -15,6 +15,7 @@ interface Filters {
 }
 
 export default function AlertsPage() {
+  const navigate = useNavigate();
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [total, setTotal] = useState(0);
   const [unresolved, setUnresolved] = useState(0);
@@ -67,13 +68,33 @@ export default function AlertsPage() {
     [load, filters],
   );
 
+  const onCreateCaseFromAlert = useCallback(
+    async (alert: Alert) => {
+      try {
+        await createCase(`Case for Alert #${alert.id}: ${alert.title}`, `Alert trigger reason: ${alert.reason}`);
+        navigate("/cases");
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "failed to create case");
+      }
+    },
+    [navigate],
+  );
+
+  const countsBySev = alerts.reduce(
+    (acc, a) => {
+      acc[a.severity] = (acc[a.severity] || 0) + 1;
+      return acc;
+    },
+    { critical: 0, high: 0, medium: 0, low: 0 } as Record<string, number>,
+  );
+
   return (
     <div className="page page-wide">
       <PageHeader
-        title="Alert Center"
+        title="SOC Alert Console"
         subtitle={
           total > 0
-            ? `${total} alert(s) · ${unresolved} unresolved (derived from critical/high findings)`
+            ? `${total} total alert(s) · ${unresolved} unresolved (derived from critical/high findings)`
             : "Derived from critical/high findings"
         }
       />
@@ -81,7 +102,31 @@ export default function AlertsPage() {
       {error && <div className="banner error">Error: {error}</div>}
       {loading && <div className="banner">Loading alerts…</div>}
 
-      <form className="feed-filters" onSubmit={(e) => e.preventDefault()}>
+      {/* TOP SUMMARY STAT CARDS */}
+      <div className="stats-grid small mb-4">
+        <div className="stat">
+          <div className="stat-label">Critical Alerts</div>
+          <div className="stat-value" style={{ color: "#ff5b6e" }}>{countsBySev.critical}</div>
+        </div>
+        <div className="stat">
+          <div className="stat-label">High Alerts</div>
+          <div className="stat-value" style={{ color: "#ff8c42" }}>{countsBySev.high}</div>
+        </div>
+        <div className="stat">
+          <div className="stat-label">Medium Alerts</div>
+          <div className="stat-value" style={{ color: "#f59e0b" }}>{countsBySev.medium}</div>
+        </div>
+        <div className="stat">
+          <div className="stat-label">Low Alerts</div>
+          <div className="stat-value" style={{ color: "#3b82f6" }}>{countsBySev.low}</div>
+        </div>
+        <div className="stat">
+          <div className="stat-label">Unresolved</div>
+          <div className="stat-value accent">{unresolved}</div>
+        </div>
+      </div>
+
+      <form className="feed-filters mb-4" onSubmit={(e) => e.preventDefault()}>
         <input
           className="search-input"
           placeholder="Filter by title, IOC, source, reason…"
@@ -124,25 +169,25 @@ export default function AlertsPage() {
           <table className="findings-table">
             <thead>
               <tr>
-                <th>Alert</th>
+                <th>Alert Title</th>
                 <th>Indicator</th>
                 <th>Source</th>
                 <th>Severity</th>
                 <th>Status</th>
                 <th>Created</th>
-                <th>Action</th>
+                <th>Analyst Actions</th>
               </tr>
             </thead>
             <tbody>
               {alerts.map((alert) => (
                 <tr key={alert.id}>
                   <td>
-                    {alert.title}
-                    {alert.reason && <div className="muted" style={{ fontSize: 11 }}>{alert.reason}</div>}
+                    <div className="font-bold">{alert.title}</div>
+                    {alert.reason && <div className="muted text-xs">{alert.reason}</div>}
                   </td>
                   <td className="mono">
                     {alert.indicator_value}
-                    <span className="muted"> ({alert.indicator_type})</span>
+                    <span className="muted text-xs block">{alert.indicator_type}</span>
                   </td>
                   <td>{alert.source_name}</td>
                   <td>
@@ -151,24 +196,29 @@ export default function AlertsPage() {
                   <td>
                     <StatusBadge status={alert.status} />
                   </td>
-                  <td className="muted">{new Date(alert.created_at).toLocaleString()}</td>
+                  <td className="muted text-xs">{new Date(alert.created_at).toLocaleString()}</td>
                   <td>
-                    <Link
-                      className="btn-link"
-                      to={`/ioc/${encodeURIComponent(alert.indicator_type)}/${encodeURIComponent(alert.indicator_value)}`}
-                    >
-                      Investigate
-                    </Link>
-                    {alert.status === "NEW" && (
-                      <button className="btn-link" onClick={() => void onStatus(alert.id, "ACKNOWLEDGED")}>
-                        Acknowledge
+                    <div className="btn-row flex-wrap">
+                      <Link
+                        className="btn-link text-xs"
+                        to={`/ioc/${encodeURIComponent(alert.indicator_type)}/${encodeURIComponent(alert.indicator_value)}`}
+                      >
+                        Investigate IOC
+                      </Link>
+                      {alert.status === "NEW" && (
+                        <button className="btn-link text-xs" onClick={() => void onStatus(alert.id, "ACKNOWLEDGED")}>
+                          Acknowledge
+                        </button>
+                      )}
+                      {alert.status !== "RESOLVED" && (
+                        <button className="btn-link text-xs" onClick={() => void onStatus(alert.id, "RESOLVED")}>
+                          Resolve
+                        </button>
+                      )}
+                      <button className="btn-link text-xs" onClick={() => void onCreateCaseFromAlert(alert)}>
+                        Create Case
                       </button>
-                    )}
-                    {alert.status !== "RESOLVED" && (
-                      <button className="btn-link" onClick={() => void onStatus(alert.id, "RESOLVED")}>
-                        Resolve
-                      </button>
-                    )}
+                    </div>
                   </td>
                 </tr>
               ))}

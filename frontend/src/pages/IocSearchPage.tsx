@@ -51,6 +51,23 @@ export default function IocSearchPage() {
         </button>
       </form>
 
+      <div className="ioc-type-pills mb-4">
+        <span className="muted font-bold text-xs uppercase mr-2">Quick Filter:</span>
+        {["ipv4", "ipv6", "domain", "url", "hash", "email", "cve", "onion"].map((typeKey) => (
+          <button
+            key={typeKey}
+            type="button"
+            className="chip btn-chip"
+            onClick={() => {
+              setQuery(typeKey);
+              void searchIocs(typeKey).then(setResults).catch(() => setResults(null)).finally(() => setSearched(true));
+            }}
+          >
+            {typeKey}
+          </button>
+        ))}
+      </div>
+
       {error && <div className="banner error">Error: {error}</div>}
 
       {searched && results && results.count === 0 && (

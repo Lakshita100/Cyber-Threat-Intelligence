@@ -93,7 +93,7 @@ export default function GraphPage() {
         title="Relationship Graph"
         subtitle={
           graph
-            ? `Semantic graph centered on ${graph.entity.name} (${graph.entity.entity_type}) · Level 3 correlation`
+            ? `Semantic graph centered on ${graph.entity_id} (${graph.entity_type}) · Level 3 Neo4j correlation`
             : "Semantic relationships from the Level 3 correlation graph"
         }
         actions={
@@ -106,134 +106,209 @@ export default function GraphPage() {
       />
 
       {error && <div className="banner error">Error: {error}</div>}
-      {loading && <div className="banner">Loading graph…</div>}
 
-      {!loading && !graph && !error && (
-        <EmptyState
-          title="No relationship data"
-          detail="The correlation graph (Neo4j) is not reachable. Graph views are shown only when real relationship data exists."
-        />
-      )}
+      <div className="graph-workspace-layout">
+        {/* LEFT PANE: Graph Controls */}
+        <aside className="graph-controls-pane card">
+          <h3>Graph Controls</h3>
+          <div className="control-group mb-3">
+            <label className="stat-label">Search Entity</label>
+            <input
+              className="search-input"
+              placeholder="e.g. 9.9.9.9, event_id..."
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && e.currentTarget.value.trim()) {
+                  navigate(`/graph/indicator/${encodeURIComponent(e.currentTarget.value.trim())}`);
+                }
+              }}
+            />
+          </div>
 
-      {graph && (
-        <div className="graph-layout-full">
-          <Card title="Graph view" className="span-2">
-            {graph.neighbors.length === 0 ? (
-              <EmptyState title="No neighbors" detail="This entity has no recorded relationships." />
-            ) : (
-              <div className="graph-canvas">
-                <svg viewBox={`0 0 ${SVG_W} ${SVG_H}`} className="graph-svg" role="img" aria-label="Relationship graph">
-                  <defs>
-                    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-                      <path d="M0,0 L10,5 L0,10 z" fill="#2a3548" />
-                    </marker>
-                  </defs>
+          <div className="control-group mb-3">
+            <label className="stat-label">Entity Type Filter</label>
+            <select className="search-input" defaultValue="all">
+              <option value="all">All Entity Types</option>
+              <option value="indicator">Indicator</option>
+              <option value="finding">Finding</option>
+              <option value="source">Source</option>
+              <option value="vulnerability">Vulnerability / CVE</option>
+              <option value="malware">Malware</option>
+              <option value="threat_actor">Threat Actor</option>
+              <option value="campaign">Campaign</option>
+              <option value="attack_pattern">ATT&CK Technique</option>
+            </select>
+          </div>
 
-                  {positions.map((p, i) => (
-                    <line
-                      key={`edge-${i}`}
-                      x1={SVG_W / 2}
-                      y1={SVG_H / 2}
-                      x2={p.x}
-                      y2={p.y}
-                      stroke="#2a3548"
-                      strokeWidth={1.5}
-                      markerEnd="url(#arrow)"
-                    />
-                  ))}
+          <div className="control-group mb-3">
+            <label className="stat-label">Severity Filter</label>
+            <select className="search-input" defaultValue="all">
+              <option value="all">All Severities</option>
+              <option value="critical">Critical</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+          </div>
 
-                  {positions.map((p, i) => {
-                    const n = graph.neighbors[i];
-                    const c = nodeColor(n.entity_type);
-                    const isSel = selected?.index === i;
-                    return (
-                      <g
-                        key={`node-${i}`}
-                        transform={`translate(${p.x}, ${p.y})`}
-                        className="graph-node-g"
-                        onClick={() => setSelected({ index: i })}
-                        style={{ cursor: "pointer" }}
-                      >
-                        <circle r={isSel ? NODE_R + 4 : NODE_R} fill={c} fillOpacity={0.25} stroke={c} strokeWidth={isSel ? 2.5 : 1.5} />
-                        <text textAnchor="middle" y={NODE_R + 14} fill="#8b95a8" fontSize={10}>
-                          {n.entity_type}
-                        </text>
-                      </g>
-                    );
-                  })}
+          <div className="control-group mb-3">
+            <label className="stat-label">Graph Depth Limit</label>
+            <select className="search-input" defaultValue="1">
+              <option value="1">1 Hop (Direct Neighbors)</option>
+              <option value="2">2 Hops (Extended Network)</option>
+              <option value="3">3 Hops (Deep Correlation)</option>
+            </select>
+          </div>
+        </aside>
 
-                  <g transform={`translate(${SVG_W / 2}, ${SVG_H / 2})`}>
-                    <circle r={CENTER_R} fill="#4f8cff" fillOpacity={0.2} stroke="#4f8cff" strokeWidth={2.5} />
-                    <text textAnchor="middle" y={-4} fill="#e5e9f0" fontSize={11} fontWeight={700}>
-                      {graph.entity.entity_type}
-                    </text>
-                    <text textAnchor="middle" y={10} fill="#8b95a8" fontSize={9}>
-                      {truncate(graph.entity.name, 26)}
-                    </text>
-                  </g>
-                </svg>
-              </div>
-            )}
-          </Card>
+        {/* CENTER PANE: Neo4j Interactive Graph Canvas */}
+        <main className="graph-center-pane card">
+          <h3>Interactive Relationship Graph</h3>
+          {loading && <div className="banner">Loading graph visualization...</div>}
+          {!loading && !graph && !error && (
+            <EmptyState
+              title="No relationship data"
+              detail="The correlation graph (Neo4j) is not reachable. Graph views are shown only when real relationship data exists."
+            />
+          )}
+          {graph && (
+            <>
+              {graph.neighbors.length === 0 ? (
+                <EmptyState title="No relationships available" detail="No direct neighbors recorded for this entity." />
+              ) : (
+                <div className="graph-canvas">
+                  <svg viewBox={`0 0 ${SVG_W} ${SVG_H}`} className="graph-svg" role="img" aria-label="Relationship graph">
+                    <defs>
+                      <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                        <path d="M0,0 L10,5 L0,10 z" fill="#2a3548" />
+                      </marker>
+                    </defs>
 
-          <Card title="Entity inspector">
-            {selectedNeighbor ? (
-              <div className="node-inspector">
-                <div className="node-inspector-head">
-                  <span className="neighbor-badge" style={{ background: nodeColor(selectedNeighbor.entity_type) }}>
-                    {selectedNeighbor.entity_type}
-                  </span>
-                  <span className="node-inspector-name mono">{selectedNeighbor.name || selectedNeighbor.entity_id}</span>
+                    {positions.map((p, i) => (
+                      <line
+                        key={`edge-${i}`}
+                        x1={SVG_W / 2}
+                        y1={SVG_H / 2}
+                        x2={p.x}
+                        y2={p.y}
+                        stroke="#2a3548"
+                        strokeWidth={1.5}
+                        markerEnd="url(#arrow)"
+                      />
+                    ))}
+
+                    {positions.map((p, i) => {
+                      const n = graph.neighbors[i];
+                      const c = nodeColor(n.entity_type);
+                      const isSel = selected?.index === i;
+                      return (
+                        <g
+                          key={`node-${i}`}
+                          transform={`translate(${p.x}, ${p.y})`}
+                          className="graph-node-g"
+                          onClick={() => setSelected({ index: i })}
+                          style={{ cursor: "pointer" }}
+                        >
+                          <circle r={isSel ? NODE_R + 4 : NODE_R} fill={c} fillOpacity={0.25} stroke={c} strokeWidth={isSel ? 2.5 : 1.5} />
+                          <text textAnchor="middle" y={NODE_R + 14} fill="#8b95a8" fontSize={10}>
+                            {n.entity_type}
+                          </text>
+                        </g>
+                      );
+                    })}
+
+                    <g transform={`translate(${SVG_W / 2}, ${SVG_H / 2})`}>
+                      <circle r={CENTER_R} fill="#4f8cff" fillOpacity={0.2} stroke="#4f8cff" strokeWidth={2.5} />
+                      <text textAnchor="middle" y={-4} fill="#e5e9f0" fontSize={11} fontWeight={700}>
+                        {graph.entity_type}
+                      </text>
+                      <text textAnchor="middle" y={10} fill="#8b95a8" fontSize={9}>
+                        {truncate(graph.entity_id, 26)}
+                      </text>
+                    </g>
+                  </svg>
                 </div>
-                <div className="detail-grid">
-                  <div className="detail-field">
-                    <span className="detail-label">Entity ID</span>
-                    <span className="mono">{selectedNeighbor.entity_id}</span>
-                  </div>
-                  <div className="detail-field">
-                    <span className="detail-label">Relationship</span>
-                    <span className="mono">{selectedNeighbor.relationship}</span>
-                  </div>
-                  <div className="detail-field">
-                    <span className="detail-label">Direction</span>
-                    <span className="mono">{selectedNeighbor.direction}</span>
-                  </div>
-                </div>
-                {Object.keys(selectedNeighbor.properties).length > 0 && (
-                  <pre className="enrich-raw">{JSON.stringify(selectedNeighbor.properties, null, 2)}</pre>
-                )}
-                <button
-                  className="btn-primary"
-                  onClick={() =>
-                    navigate(`/graph/${encodeURIComponent(selectedNeighbor.entity_type)}/${encodeURIComponent(selectedNeighbor.entity_id)}`)
-                  }
-                >
-                  Explore node →
-                </button>
-              </div>
-            ) : (
-              <EmptyState title="Select a node" detail="Click a neighbor node to inspect its details." />
-            )}
-          </Card>
+              )}
+            </>
+          )}
+        </main>
 
-          <Card title={`${graph.neighbors.length} direct relationships`} className="span-2">
-            <div className="neighbor-list">
-              {graph.neighbors.map((n, i) => (
-                <button
-                  key={`${n.entity_type}:${n.entity_id}:${i}`}
-                  className={`neighbor-item${selected?.index === i ? " active" : ""}`}
-                  onClick={() => setSelected({ index: i })}
-                >
-                  <span className="neighbor-badge" style={{ background: nodeColor(n.entity_type) }}>
-                    {n.entity_type}
-                  </span>
-                  <span className="neighbor-name mono">{n.name || n.entity_id}</span>
-                  <span className="neighbor-rel muted">{n.relationship}</span>
-                </button>
-              ))}
+        {/* RIGHT PANE: Entity Inspector */}
+        <aside className="graph-inspector-pane card">
+          <h3>Entity Inspector</h3>
+          {selectedNeighbor ? (
+            <div className="node-inspector">
+              <div className="node-inspector-head mb-3">
+                <span className="neighbor-badge chip" style={{ background: nodeColor(selectedNeighbor.entity_type), color: "#fff" }}>
+                  {selectedNeighbor.entity_type}
+                </span>
+                <span className="node-inspector-name mono font-bold block mt-1">{selectedNeighbor.label || selectedNeighbor.entity_id}</span>
+              </div>
+              <div className="detail-grid mb-3">
+                <div className="detail-field">
+                  <span className="detail-label">Entity ID</span>
+                  <span className="mono">{selectedNeighbor.entity_id}</span>
+                </div>
+                <div className="detail-field">
+                  <span className="detail-label">Relationship</span>
+                  <span className="mono">{selectedNeighbor.relationship}</span>
+                </div>
+              </div>
+              {Object.keys(selectedNeighbor.properties).length > 0 && (
+                <pre className="enrich-raw text-xs p-2 bg-panel-2 rounded">{JSON.stringify(selectedNeighbor.properties, null, 2)}</pre>
+              )}
+              <button
+                className="btn-primary mt-3"
+                onClick={() =>
+                  navigate(`/graph/${encodeURIComponent(selectedNeighbor.entity_type)}/${encodeURIComponent(selectedNeighbor.entity_id)}`)
+                }
+              >
+                Explore node →
+              </button>
             </div>
-          </Card>
-        </div>
+          ) : (
+            <EmptyState title="Select a node" detail="Click any node on the canvas to view entity details." />
+          )}
+        </aside>
+      </div>
+
+      {/* BOTTOM PANE: Relationship & Evidence Table */}
+      {graph && (
+        <Card title={`Relationship Evidence Log (${graph.neighbors.length} edges)`} className="mt-4 span-3">
+          {graph.neighbors.length === 0 ? (
+            <EmptyState title="No relationship evidence" detail="No connected edges recorded for this entity." />
+          ) : (
+            <table className="findings-table">
+              <thead>
+                <tr>
+                  <th>Entity Type</th>
+                  <th>Target Entity</th>
+                  <th>Relationship</th>
+                  <th>Properties / Evidence</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {graph.neighbors.map((n, i) => (
+                  <tr key={`${n.entity_type}:${n.entity_id}:${i}`}>
+                    <td>
+                      <span className="neighbor-badge chip" style={{ background: nodeColor(n.entity_type), color: "#fff" }}>
+                        {n.entity_type}
+                      </span>
+                    </td>
+                    <td className="mono font-bold">{n.label || n.entity_id}</td>
+                    <td className="mono">{n.relationship || "CONNECTED_TO"}</td>
+                    <td className="mono muted text-xs">{JSON.stringify(n.properties)}</td>
+                    <td>
+                      <button className="btn-link text-xs" onClick={() => setSelected({ index: i })}>
+                        Inspect →
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Card>
       )}
     </div>
   );

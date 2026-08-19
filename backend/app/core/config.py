@@ -15,5 +15,7 @@ class Settings(BaseSettings):
     api_key: str = ""
     #: Per-client-IP limit for admin mutations, per minute.
     api_admin_rate_limit_per_minute: int = 30
+    geoip_enabled: bool = True
+    geoip_base_url: str = "https://ipwho.is"
 
 settings = Settings()

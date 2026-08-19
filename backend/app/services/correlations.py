@@ -181,21 +181,21 @@ class CorrelationService:
         neighbors: list[GraphNeighbor] = []
         reader = self._reader
         if entity_type == "event":
-            rows = reader.neighbor_events(entity_id, depth=depth)
+            resolved_event_id = reader.most_recent_event_id() if entity_id == "recent" else entity_id
+            if not resolved_event_id:
+                return GraphNeighbors(entity_type="event", entity_id=entity_id, depth=depth, neighbors=[])
+            rows = reader.direct_event_neighbors(resolved_event_id)
             for row in rows:
                 neighbors.append(
                     GraphNeighbor(
-                        entity_type="event",
-                        entity_id=str(row["event_id"]),
-                        label=str(row["event_id"]),
-                        relationship="CONTAINS",
-                        properties={
-                            "source_name": row.get("source_name"),
-                            "severity": row.get("severity"),
-                            "collected_at": _iso(row.get("collected_at")),
-                        },
+                        entity_type=str(row.get("entity_type") or "unknown"),
+                        entity_id=str(row.get("entity_id") or ""),
+                        label=str(row.get("label") or row.get("entity_id") or "unknown"),
+                        relationship=str(row.get("relationship") or "RELATED_TO"),
+                        properties=dict(row.get("properties") or {}),
                     )
                 )
+            entity_id = resolved_event_id
         elif entity_type == "indicator":
             for row in reader.events_for_indicator(entity_id):
                 neighbors.append(
