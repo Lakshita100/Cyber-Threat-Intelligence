@@ -420,11 +420,11 @@ class Level5Store:
         with psycopg.connect(self._dsn, row_factory=psycopg.rows.dict_row) as conn:
             rows = conn.execute(
                 """
-                SELECT id, report_type, title, period_start, period_end, created_at
+                SELECT id, report_type, title, period_start, period_end, created_at, content
                 FROM reports ORDER BY created_at DESC, id DESC
                 """
             ).fetchall()
-        return [dict(r) for r in rows]
+        return [_report_dict(r) for r in rows]
 
     def get_report(self, report_id: int) -> dict[str, Any] | None:
         with psycopg.connect(self._dsn, row_factory=psycopg.rows.dict_row) as conn:

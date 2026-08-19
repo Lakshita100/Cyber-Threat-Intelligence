@@ -175,6 +175,64 @@ def test_collect_empty_page_yields_no_events():
     assert len(publisher.published) == 0
 
 
+def test_collect_discovers_forums_when_no_urls_configured():
+    settings = DarknetForumSettings(search_query="forum", forum_urls=[])
+    fetcher = MagicMock()
+    fetcher.fetch.return_value = _page_html()
+    publisher = FakePublisher()
+    collector = DarknetForumCollector(
+        settings,
+        deduplicator=Deduplicator(),
+        searcher=lambda q: [FORUM_URL],
+    )
+    collector.publisher = publisher
+    collector._ensure_tor = lambda: None
+    collector.fetcher = fetcher
+
+    events = collector.collect()
+    assert len(events) == 3
+    assert events[0].source["name"] == "forum.onion"
+    assert events[0].source["url"] == FORUM_URL
+    assert len(publisher.published) == 3
+
+
+def test_collect_discovery_bounds_results_and_dedupes():
+    settings = DarknetForumSettings(
+        search_query="forum", forum_urls=[], max_discovered_pages=2, max_pages_per_forum=1
+    )
+    page2 = (
+        '<html><head><title>t2</title></head><body>'
+        '<article class="forum-post"><span class="username">u2</span>'
+        '<div class="post-content">unique content a1b2c3 indicator 10.1.1.1 here</div>'
+        "</article></body></html>"
+    )
+    fetcher = MagicMock()
+    fetcher.fetch.side_effect = [_page_html(), page2]
+    publisher = FakePublisher()
+    collector = DarknetForumCollector(
+        settings,
+        deduplicator=Deduplicator(),
+        searcher=lambda q: [FORUM_URL, FORUM_URL, "http://other.onion/threads/y"],
+    )
+    collector.publisher = publisher
+    collector._ensure_tor = lambda: None
+    collector.fetcher = fetcher
+
+    events = collector.collect()
+    # Duplicate discovered link is dropped, remaining two are each fetched once.
+    assert fetcher.fetch.call_count == 2
+    assert len(events) == 4
+    assert len(publisher.published) == 4
+
+
+def test_collect_without_forums_or_search_returns_empty():
+    settings = DarknetForumSettings(forum_urls=[], forums=[])
+    collector = DarknetForumCollector(settings, deduplicator=Deduplicator())
+    collector._ensure_tor = lambda: None
+
+    assert collector.collect() == []
+
+
 def test_collect_fails_closed_when_tor_unavailable():
     import pytest
 
