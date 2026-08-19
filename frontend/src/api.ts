@@ -105,6 +105,40 @@ export interface IocSearchResult {
     severity: string;
     created_at: string;
   }>;
+  detected_type?: string | null;
+  normalized?: string;
+}
+
+export interface IocTypeStat {
+  type: string;
+  count: number;
+  examples: string[];
+}
+
+export interface RecentIoc {
+  indicator_type: string;
+  indicator_value: string;
+  occurrences: number;
+  risk_score: number | null;
+  severity: string | null;
+  sources: string[];
+  source_name: string | null;
+  last_seen: string | null;
+}
+
+export interface IocStats {
+  total_iocs: number;
+  total_findings: number;
+  by_type: IocTypeStat[];
+  recent: RecentIoc[];
+}
+
+export interface IocSuggestion {
+  indicator_type: string;
+  indicator_value: string;
+  occurrences: number;
+  max_risk: number | null;
+  last_seen: string | null;
 }
 
 export interface IocDetail {
@@ -417,6 +451,14 @@ export function searchIocs(
   return request<IocSearchResult>(
     `/iocs/search${queryString({ q, indicator_type: indicatorType, limit })}`,
   );
+}
+
+export function fetchIocStats(): Promise<IocStats> {
+  return request<IocStats>("/iocs/stats");
+}
+
+export function fetchIocSuggestions(q: string, limit = 8): Promise<{ items: IocSuggestion[] }> {
+  return request<{ items: IocSuggestion[] }>(`/iocs/suggest${queryString({ q, limit })}`);
 }
 
 export function fetchIocDetail(type: string, value: string): Promise<IocDetail> {

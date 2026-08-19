@@ -22,6 +22,16 @@ def ioc_search(
     return _search().search(q, indicator_type=indicator_type, limit=limit, offset=offset)
 
 
+@router.get("/stats")
+def ioc_stats() -> dict:
+    return _search().stats()
+
+
+@router.get("/suggest")
+def ioc_suggest(q: str, limit: int = Query(8, ge=1, le=25)) -> dict:
+    return _search().suggest(q, limit=limit)
+
+
 @router.get("/{indicator_type}/{indicator_value}")
 def ioc_detail(indicator_type: str, indicator_value: str) -> dict:
     result = _search().detail(indicator_type, indicator_value)
