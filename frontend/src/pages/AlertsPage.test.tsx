@@ -57,7 +57,7 @@ describe("AlertsPage", () => {
 
     expect(await screen.findByText("cve:CVE-2024-1234")).toBeInTheDocument();
     expect(screen.getByText("NEW")).toBeInTheDocument();
-    expect(screen.getByText("1 alert(s) · 1 unresolved (derived from critical/high findings)")).toBeInTheDocument();
+    expect(screen.getByText("1 total alert(s) · 1 unresolved (derived from critical/high findings)")).toBeInTheDocument();
   });
 
   it("shows an error banner when loading fails", async () => {

@@ -85,7 +85,7 @@ describe("DashboardPage", () => {
   it("renders summary stats after loading", async () => {
     renderPage();
 
-    expect(await screen.findByText("Critical threats")).toBeInTheDocument();
+    expect(await screen.findByText("Critical Threats")).toBeInTheDocument();
     expect(screen.getByText("Active IOCs")).toBeInTheDocument();
   });
 
