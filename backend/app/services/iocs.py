@@ -300,10 +300,10 @@ class IOCSearch:
             ):
                 if not _example_valid(display, v["value"]):
                     continue
-                key = defang_to_machine(v["value"])
-                if key in seen:
+                machine = defang_to_machine(v["value"])
+                if machine in seen:
                     continue
-                seen.add(key)
+                seen.add(machine)
                 examples.append(v["value"])
                 if len(examples) >= 4:
                     break
