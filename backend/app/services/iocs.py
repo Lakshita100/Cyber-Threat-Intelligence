@@ -174,7 +174,7 @@ class IOCSearch:
         clauses: list[str] = []
         params: list[Any] = []
         if types:
-            clauses.append(f"indicator_type = ANY(%s)")
+            clauses.append("indicator_type = ANY(%s)")
             params.append(list(types))
         value_clauses: list[str] = []
         for c in candidates:
