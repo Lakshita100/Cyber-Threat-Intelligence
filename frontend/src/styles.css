@@ -3742,4 +3742,355 @@ body {
   }
 }
 
+/* ======================================================================= */
+/* AI Insights Workspace                                                   */
+/* ======================================================================= */
+
+.font-bold { font-weight: 700; }
+.text-xs { font-size: 11px; }
+.text-sm { font-size: 12px; }
+.mt-1 { margin-top: 6px; }
+.mt-2 { margin-top: 10px; }
+.mb-1 { margin-bottom: 6px; }
+.mb-2 { margin-bottom: 10px; }
+.w-full { width: 100%; }
+.align-start { align-items: flex-start; }
+
+/* Loading / error / empty state banners */
+.ai-state-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: #3a1620;
+  border: 1px solid #7f1d2d;
+  color: #fda4af;
+}
+.ai-state-title { font-weight: 700; font-size: 13px; color: #fecaca; }
+.ai-state-detail { font-size: 12px; word-break: break-all; }
+.ai-retry { flex-shrink: 0; }
+.ai-loading { display: flex; align-items: center; gap: 10px; color: #aeb9cb; }
+.ai-loading .spinner { width: 14px; height: 14px; }
+
+/* Threat Overview */
+.ai-metric-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.ai-metric-cell {
+  background: rgba(11, 18, 30, 0.9);
+  border: 1px solid #1a2941;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.ai-metric-value {
+  font-size: 20px;
+  font-weight: 800;
+  font-family: var(--mono);
+  line-height: 1;
+}
+.ai-metric-label {
+  font-size: 10px;
+  color: #a4b0c6;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ai-overview-extra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.ai-overview-extra .chip b { color: #e7ecfa; font-weight: 600; }
+.ai-freshness {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #1a2941;
+  font-size: 11px;
+  color: #8b95a8;
+}
+.ai-freshness b { color: #dbe3f0; font-weight: 600; font-family: var(--mono); }
+
+/* Explainability */
+.explainability-card { display: flex; flex-direction: column; }
+.ai-conf-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+.ai-conf-pill {
+  background: rgba(11, 18, 30, 0.9);
+  border: 1px solid #1a2941;
+  border-radius: 8px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ai-conf-label {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: #8b95a8;
+  font-weight: 700;
+}
+.ai-conf-value {
+  font-size: 18px;
+  font-weight: 800;
+  font-family: var(--mono);
+}
+.ai-conf-level {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+.ai-conf-hint { font-size: 10px; line-height: 1.4; }
+.ai-evidence-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ai-evidence-list li {
+  font-size: 12px;
+  color: #c9d6ec;
+  line-height: 1.45;
+  background: rgba(16, 27, 49, 0.7);
+  border: 1px solid #1b2c4a;
+  border-radius: 6px;
+  padding: 7px 10px;
+}
+
+/* Key Metric Evidence */
+.ai-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.ai-count-col { min-width: 0; }
+.ai-count-title {
+  margin: 0 0 8px;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #a4b0c6;
+  border-bottom: 1px solid #1a2941;
+  padding-bottom: 6px;
+}
+.ai-count-list { display: flex; flex-direction: column; gap: 6px; }
+.ai-count-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  grid-template-areas: "label bar" "label num";
+  gap: 2px 8px;
+  align-items: center;
+  min-width: 0;
+}
+.ai-count-label {
+  grid-area: label;
+  font-size: 11px;
+  color: #c9d6ec;
+  font-weight: 600;
+  text-transform: capitalize;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ai-count-bar-bg {
+  grid-area: bar;
+  height: 5px;
+  background: #0a1220;
+  border: 1px solid #1a2941;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.ai-count-bar-fill { height: 100%; border-radius: 999px; }
+.ai-count-num {
+  grid-area: num;
+  justify-self: end;
+  font-size: 11px;
+  font-family: var(--mono);
+  color: #e7ecfa;
+}
+
+/* IOC Prioritization */
+.ai-inner-scroll {
+  overflow-y: auto;
+  max-height: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 2px;
+}
+.ai-ioc-item,
+.ai-cluster-item {
+  background: rgba(11, 18, 30, 0.9);
+  border: 1px solid #1a2941;
+  border-radius: 8px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ai-ioc-head,
+.ai-cluster-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.ai-ioc-value,
+.ai-cluster-value {
+  font-size: 12px;
+  font-family: var(--mono);
+  color: #e7ecfa;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ai-ioc-meta,
+.ai-cluster-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 10px;
+  color: #8b95a8;
+}
+
+/* Risk analysis tables */
+.ai-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #1a2941;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+.ai-table { width: 100%; }
+.ai-table th,
+.ai-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid #1a2941;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.ai-table thead { background: #0a1220; }
+.ai-table th { color: #9fb2d4; font-weight: 600; text-transform: uppercase; font-size: 10px; letter-spacing: 0.05em; }
+.ai-table tbody tr:last-child td { border-bottom: none; }
+.ai-table td.ai-cap { color: #e7ecfa; text-transform: capitalize; font-weight: 600; }
+.ai-table td.ai-num { font-family: var(--mono); text-align: right; color: #c9d6ec; }
+.ai-table th.ai-num { text-align: right; }
+.ai-risk-subgrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+/* Anomaly Detection */
+.ai-anomaly-clean {
+  background: rgba(11, 18, 30, 0.7);
+  border: 1px solid #1a2941;
+  border-radius: 8px;
+  padding: 12px;
+}
+.ai-anomaly-badge {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #34d399;
+}
+.ai-anomaly-list { display: flex; flex-direction: column; gap: 8px; }
+.ai-anomaly-item {
+  background: rgba(11, 18, 30, 0.9);
+  border: 1px solid #1a2941;
+  border-left-width: 3px;
+  border-radius: 8px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ai-anomaly-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #e7ecfa;
+}
+.ai-anomaly-detail { font-size: 11px; color: #c9d6ec; line-height: 1.45; }
+.ai-anomaly-conf { font-size: 10px; color: #8b95a8; }
+
+/* Recommendations */
+.ai-action-item {
+  background: rgba(11, 18, 30, 0.9);
+  border: 1px solid #1a2941;
+  border-radius: 8px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ai-action-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+}
+.ai-action-head .muted { line-height: 1.45; }
+.ai-action-reason {
+  font-size: 10px;
+  color: #7e93b8;
+  padding-left: 4px;
+}
+
+/* Actor / campaign notes */
+.ai-note {
+  background: rgba(16, 27, 49, 0.7);
+  border: 1px dashed #1b2c4a;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ai-note-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #9fb2d4;
+}
+
+/* Cards in AI workspace adapt to content and scroll long lists */
+.ai-insights-page .card { min-height: 0; }
+
+@media (max-width: 1280px) {
+  .ai-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ai-metric-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .ai-metric-grid,
+  .ai-metric-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ai-risk-subgrid { grid-template-columns: 1fr; }
+  .ai-conf-row { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .ai-metric-grid,
+  .ai-metric-strip { grid-template-columns: 1fr; }
+}
+
 

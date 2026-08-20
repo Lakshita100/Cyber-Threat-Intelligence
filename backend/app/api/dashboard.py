@@ -33,5 +33,9 @@ def dashboard_recent(limit: int = Query(10, ge=1, le=100)) -> list[dict]:
 
 
 @router.get("/top-iocs")
-def dashboard_top_iocs(limit: int = Query(10, ge=1, le=50)) -> list[dict]:
-    return _analytics().top_iocs(limit=limit)
+def dashboard_top_iocs(
+    limit: int = Query(10, ge=1, le=50),
+    indicator_type: str | None = None,
+    hours: int = Query(24, ge=1, le=24 * 365),
+) -> dict:
+    return _analytics().top_iocs(limit=limit, indicator_type=indicator_type, hours=hours)

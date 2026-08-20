@@ -42,6 +42,13 @@ const TREND_OPTIONS = [
   { label: "30 Days", hours: 720 },
 ];
 
+const IOC_TAB_TYPES: Record<string, string> = {
+  ips: "ip",
+  domains: "domain",
+  urls: "url",
+  hashes: "hash",
+};
+
 export default function DashboardPage() {
   const navigate = useNavigate();
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -50,6 +57,8 @@ export default function DashboardPage() {
   const [distribution, setDistribution] = useState<Distribution | null>(null);
   const [recent, setRecent] = useState<Finding[]>([]);
   const [topIocs, setTopIocs] = useState<TopIoc[]>([]);
+  const [topIocTotal, setTopIocTotal] = useState(0);
+  const [iocError, setIocError] = useState<string | null>(null);
   const [iocTab, setIocTab] = useState<string>("ips");
   const [news, setNews] = useState<ThreatEvent[]>([]);
   const [markers, setMarkers] = useState<GeoMarker[]>([]);
@@ -60,25 +69,31 @@ export default function DashboardPage() {
 
   const load = useCallback(async () => {
     setError(null);
+    setIocError(null);
     try {
-      const [s, t, d, r, iocs, threatNews] = await Promise.all([
+      const [s, t, d, r, threatNews] = await Promise.all([
         fetchDashboardSummary(),
         fetchDashboardTrends(trendHours),
         fetchDashboardDistribution(),
         fetchDashboardRecent(6),
-        fetchDashboardTopIocs(10),
         fetchThreats({ limit: 4 }),
       ]);
       setSummary(s);
       setTrends(t);
       setDistribution(d);
       setRecent(r);
-      setTopIocs(iocs);
       setNews(threatNews.items);
     } catch (e) {
       setError(e instanceof Error ? e.message : "failed to load dashboard");
     } finally {
       setLoading(false);
+    }
+    try {
+      const iocs = await fetchDashboardTopIocs(10, IOC_TAB_TYPES[iocTab], 24);
+      setTopIocs(iocs.items);
+      setTopIocTotal(iocs.total);
+    } catch (e) {
+      setIocError(e instanceof Error ? e.message : "failed to load IOC data");
     }
     try {
       const g = await fetchGeoMarkers();
@@ -87,7 +102,7 @@ export default function DashboardPage() {
     } catch {
       setMarkerError("unavailable");
     }
-  }, [trendHours]);
+  }, [trendHours, iocTab]);
 
   useEffect(() => {
     void load();
@@ -95,13 +110,7 @@ export default function DashboardPage() {
     return () => clearInterval(timer);
   }, [load]);
 
-  const filteredTopIocs = topIocs.filter((ioc) => {
-    if (iocTab === "ips") return ioc.indicator_type === "ipv4" || ioc.indicator_type === "ipv6" || ioc.indicator_type === "ip";
-    if (iocTab === "domains") return ioc.indicator_type === "domain";
-    if (iocTab === "urls") return ioc.indicator_type === "url";
-    if (iocTab === "hashes") return ioc.indicator_type === "hash" || ioc.indicator_type === "sha256" || ioc.indicator_type === "md5";
-    return true;
-  });
+  const filteredTopIocs = topIocs;
 
   const handleAiSearch = () => {
     if (!aiQuery.trim()) return;
@@ -275,42 +284,62 @@ export default function DashboardPage() {
                       </button>
                     ))}
                   </div>
-                  <Link to="/ioc-search" className="btn-link">View All</Link>
                 </div>
               }
             >
-              {filteredTopIocs.length === 0
-                ? <EmptyState title="No IOCs" detail="No indicators in this category." />
-                : (
-                  <table className="mini-table" style={{ width: "100%" }}>
-                    <thead>
-                      <tr>
-                        <th>Indicator</th>
-                        <th>Type</th>
-                        <th>Risk</th>
-                        <th>Source</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredTopIocs.slice(0, 5).map((ioc) => (
-                        <tr key={`${ioc.indicator_type}:${ioc.indicator_value}`}>
-                          <td className="mono">
-                            <Link to={`/ioc/${encodeURIComponent(ioc.indicator_type)}/${encodeURIComponent(ioc.indicator_value)}`} className="btn-link" style={{ fontSize: 11 }}>
-                              {ioc.indicator_value}
-                            </Link>
-                          </td>
-                          <td style={{ color: "#8b95a8" }}>{ioc.indicator_type}</td>
-                          <td>
-                            <span style={{ background: severityColor(ioc.severity), color: "#fff", padding: "1px 6px", borderRadius: 4, fontSize: 10, fontWeight: 700 }}>
-                              {ioc.max_risk ?? 85}
-                            </span>
-                          </td>
-                          <td style={{ color: "#8b95a8" }}>{ioc.indicator_type === "ipv4" ? "AbuseIPDB" : "OTX"}</td>
+              {iocError
+                ? (
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, padding: "24px 0" }}>
+                    <div style={{ fontSize: 11, color: "#8b95a8" }}>Unable to load IOC data</div>
+                    <button
+                      className="btn-primary"
+                      style={{ padding: "6px 14px", fontSize: 11, cursor: "pointer" }}
+                      onClick={() => void load()}
+                    >
+                      Retry
+                    </button>
+                  </div>
+                )
+                : filteredTopIocs.length === 0
+                  ? <EmptyState title="No IOCs" detail="No indicators found in the last 24 hours." />
+                  : (
+                    <table className="mini-table" style={{ width: "100%" }}>
+                      <thead>
+                        <tr>
+                          <th>Indicator</th>
+                          <th>Type</th>
+                          <th>Source</th>
+                          <th>Risk</th>
+                          <th>Last Seen</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
+                      </thead>
+                      <tbody>
+                        {filteredTopIocs.slice(0, 5).map((ioc) => (
+                          <tr key={`${ioc.indicator_type}:${ioc.indicator_value}`}>
+                            <td className="mono">
+                              <Link to={`/ioc/${encodeURIComponent(ioc.indicator_type)}/${encodeURIComponent(ioc.indicator_value)}`} className="btn-link" style={{ fontSize: 11 }}>
+                                {ioc.indicator_value}
+                              </Link>
+                            </td>
+                            <td style={{ color: "#8b95a8" }}>{ioc.indicator_type}</td>
+                            <td style={{ color: "#8b95a8" }}>{ioc.source_name}</td>
+                            <td>
+                              <span style={{ background: severityColor(ioc.severity), color: "#fff", padding: "1px 6px", borderRadius: 4, fontSize: 10, fontWeight: 700 }}>
+                                {ioc.max_risk != null ? ioc.max_risk : "—"}
+                              </span>
+                            </td>
+                            <td style={{ color: "#8b95a8", whiteSpace: "nowrap" }}>{formatRelative(ioc.last_seen)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
+                <span style={{ fontSize: 10, color: "#8b95a8" }}>
+                  Showing top {Math.min(filteredTopIocs.length, 5)} of {topIocTotal} indicators
+                </span>
+                <Link to="/ioc-search" className="btn-link">View All →</Link>
+              </div>
             </Card>
 
             <Card

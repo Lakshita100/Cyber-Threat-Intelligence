@@ -13,6 +13,8 @@ from typing import Any
 import psycopg
 from psycopg.rows import dict_row
 
+from app.services.iocs import expand_types
+
 CRITICAL_SEVERITIES = ("critical", "high")
 IP_TYPES = ("ipv4", "ipv6")
 URL_TYPES = ("url", "uri", "link")
@@ -69,6 +71,27 @@ class DashboardAnalytics:
             "ai_risk_score_avg": _risk_to_percent(risk_row["avg_risk"]),
             "last_updated": last_updated.isoformat() if last_updated else None,
         }
+
+    def window_rows(self, hours: int) -> list[dict[str, Any]]:
+        """Every finding created within the last ``hours``.
+
+        Used by the AI insights layer so its aggregates cover the full
+        window instead of a capped sample.
+        """
+        since = (datetime.now(UTC) - timedelta(hours=hours)).isoformat()
+        with psycopg.connect(self._dsn, row_factory=dict_row) as conn:
+            rows = conn.execute(
+                """
+                SELECT id, event_id, source_name, source_type, indicator_type,
+                       indicator_value, confidence, enrichment, risk_score,
+                       severity, created_at
+                FROM findings
+                WHERE created_at >= %s
+                ORDER BY created_at ASC
+                """,
+                (since,),
+            ).fetchall()
+        return [_row(r) for r in rows]
 
     def trends(self, hours: int = 24) -> list[dict[str, Any]]:
         """Time-series buckets (hourly for <= 48h, daily otherwise)."""
@@ -135,33 +158,79 @@ class DashboardAnalytics:
             ).fetchall()
         return [_row(r) for r in rows]
 
-    def top_iocs(self, limit: int = 10) -> list[dict[str, Any]]:
+    def top_iocs(
+        self,
+        limit: int = 10,
+        indicator_type: str | None = None,
+        hours: int = 24,
+    ) -> dict[str, Any]:
+        """Top indicators observed in the last ``hours`` window.
+
+        Applies an optional analyst-facing type filter (``ip``, ``hash``,
+        ``domain``, ...) expanded to storage-level indicator types. Each
+        returned row aggregates one distinct indicator and carries its real
+        provenance: most-recent source plus the full set of sources. The
+        response includes the total distinct-indicator count for the window so
+        the dashboard can render "Showing top N of M".
+        """
+        clauses: list[str] = []
+        params: list[Any] = []
+        if hours and hours > 0:
+            since = (datetime.now(UTC) - timedelta(hours=hours)).isoformat()
+            clauses.append("created_at >= %s")
+            params.append(since)
+        types = expand_types(indicator_type) if indicator_type else None
+        if types:
+            clauses.append("indicator_type = ANY(%s)")
+            params.append(list(types))
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+
         with psycopg.connect(self._dsn, row_factory=dict_row) as conn:
+            total_row = conn.execute(
+                f"""
+                SELECT count(DISTINCT (indicator_type, indicator_value)) AS total
+                FROM findings
+                {where}
+                """,
+                params,
+            ).fetchone()
             rows = conn.execute(
-                """
+                f"""
                 SELECT indicator_type, indicator_value,
                        count(*) AS occurrences,
                        max(risk_score) AS max_risk,
                        max(severity) AS severity,
-                       max(created_at) AS last_seen
+                       max(created_at) AS last_seen,
+                       (array_agg(source_name ORDER BY created_at DESC))[1] AS source_name,
+                       array_agg(DISTINCT source_name) AS sources
                 FROM findings
+                {where}
                 GROUP BY indicator_type, indicator_value
                 ORDER BY max(risk_score) DESC, count(*) DESC
                 LIMIT %s
                 """,
-                (limit,),
+                (*params, limit),
             ).fetchall()
-        return [
-            {
-                "indicator_type": r["indicator_type"],
-                "indicator_value": r["indicator_value"],
-                "occurrences": int(r["occurrences"]),
-                "max_risk": _risk_to_percent(r["max_risk"]),
-                "severity": r["severity"],
-                "last_seen": r["last_seen"].isoformat() if r["last_seen"] else None,
-            }
-            for r in rows
-        ]
+            assert total_row is not None
+
+        return {
+            "items": [
+                {
+                    "indicator_type": r["indicator_type"],
+                    "indicator_value": r["indicator_value"],
+                    "occurrences": int(r["occurrences"]),
+                    "max_risk": _risk_to_percent(r["max_risk"]),
+                    "severity": r["severity"],
+                    "last_seen": r["last_seen"].isoformat() if r["last_seen"] else None,
+                    "source_name": r["source_name"],
+                    "sources": list(r["sources"] or []),
+                }
+                for r in rows
+            ],
+            "total": int(total_row["total"]),
+            "limit": limit,
+            "window": f"{hours}h" if hours else "all",
+        }
 
 
 def _risk_to_percent(value: Any) -> int | None:
