@@ -17,6 +17,8 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+import psycopg
+
 from app.services.analytics import DashboardAnalytics
 from app.services.findings import FindingsRepository
 from app.services.iocs import IOCSearch
@@ -61,7 +63,6 @@ class AIInsights:
         self._iocs = ioc_search
 
     def insights(self, hours: int = 24) -> dict[str, Any]:
-        since = (datetime.now(UTC) - timedelta(hours=hours)).isoformat()
         rows = self._analytics.window_rows(hours)
 
         total = len(rows)
@@ -285,8 +286,9 @@ class AIInsights:
             if prev_total > 0:
                 previous_total = prev_total
                 previous_crit_high = prev_crit
-        except Exception:
+        except (psycopg.Error, OSError):
             previous_total = None
+            previous_crit_high = None
 
         change_pct = None
         if previous_total and total > 0:
