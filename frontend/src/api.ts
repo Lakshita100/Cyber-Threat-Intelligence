@@ -82,6 +82,15 @@ export interface TopIoc {
   max_risk: number | null;
   severity: string;
   last_seen: string | null;
+  source_name: string | null;
+  sources?: string[];
+}
+
+export interface TopIocResponse {
+  items: TopIoc[];
+  total: number;
+  limit: number;
+  window: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -262,6 +271,23 @@ export interface ResearchCatalog {
 // Level 5: AI insights
 // ---------------------------------------------------------------------------
 
+export interface AiRiskRow {
+  key: string;
+  count: number;
+  avg_risk: number | null;
+  max_risk: number | null;
+  critical_high_count: number;
+  percentage: number;
+}
+
+export interface AiAnomaly {
+  title: string;
+  detail: string;
+  magnitude: number | null;
+  severity: string;
+  confidence: string;
+}
+
 export interface AiInsights {
   generated_at: string;
   window_hours: number;
@@ -269,15 +295,90 @@ export interface AiInsights {
   threat_summary: {
     conclusion: string;
     confidence: string;
-    evidence?: Record<string, unknown>;
+    evidence?: {
+      total?: number;
+      severity_counts?: Record<string, number>;
+      type_counts?: Record<string, number>;
+      category_counts?: Record<string, number>;
+      source_counts?: Record<string, number>;
+      unique_iocs?: number;
+      unique_sources?: number;
+      critical_count?: number;
+      high_count?: number;
+      last_updated?: string | null;
+      earliest_seen?: string | null;
+      avg_risk?: number | null;
+      max_risk?: number | null;
+    };
+  };
+  risk_analysis?: {
+    conclusion: string;
+    confidence: string;
+    categories: AiRiskRow[];
+    types: AiRiskRow[];
+    sources: AiRiskRow[];
+  };
+  ioc_prioritization?: {
+    conclusion: string;
+    items: TopIoc[];
+    total: number;
+    window: string;
+    confidence: string;
+  };
+  threat_correlation?: {
+    conclusion: string;
+    shared_indicators: Array<{ value: string; sources: string[]; source_count: number }>;
+    confidence: string;
   };
   anomaly_detection?: {
     conclusion: string;
-    anomalies: string[];
+    anomalies?: AiAnomaly[];
+    baseline?: {
+      current_total?: number;
+      previous_total?: number | null;
+      change_percent?: number | null;
+      current_critical_high?: number;
+      previous_critical_high?: number | null;
+      current_window_hours?: number;
+      baseline_window_hours?: number;
+    };
+    analyzed_findings?: number;
     confidence: string;
   };
-  recommended_actions?: Array<{ priority: string; action: string }>;
-  insights?: Array<{ category: string; count: number; confidence: string; note: string }>;
+  threat_actors?: {
+    available: boolean;
+    note: string;
+    infrastructure_clusters: Array<{
+      indicator_value: string;
+      indicator_type: string | null;
+      indicator_count: number;
+      sources: string[];
+      source_count: number;
+      max_risk: number | null;
+      severity: string | null;
+    }>;
+  };
+  campaigns?: {
+    available: boolean;
+    note: string;
+    clusters: Array<{
+      event_id: string;
+      indicator_count: number;
+      sources: string[];
+      source_count: number;
+      max_risk: number | null;
+      severity: string | null;
+      first_seen: string | null;
+      last_seen: string | null;
+    }>;
+  };
+  recommended_actions?: Array<{ priority: string; reason: string; action: string }>;
+  confidence?: {
+    risk_score: number | null;
+    risk_level: string;
+    confidence_level: string;
+    reasons: string[];
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -445,8 +546,14 @@ export function fetchDashboardDistribution(): Promise<Distribution> {
   return request<Distribution>("/dashboard/distribution");
 }
 
-export function fetchDashboardTopIocs(limit = 10): Promise<TopIoc[]> {
-  return request<TopIoc[]>(`/dashboard/top-iocs${queryString({ limit })}`);
+export function fetchDashboardTopIocs(
+  limit = 10,
+  indicatorType?: string,
+  hours = 24,
+): Promise<TopIocResponse> {
+  return request<TopIocResponse>(
+    `/dashboard/top-iocs${queryString({ limit, indicator_type: indicatorType, hours })}`,
+  );
 }
 
 export function fetchDashboardRecent(limit = 10): Promise<Finding[]> {

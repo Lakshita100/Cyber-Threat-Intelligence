@@ -59,7 +59,7 @@ describe("DashboardPage", () => {
     vi.mocked(api.fetchDashboardTrends).mockResolvedValue([]);
     vi.mocked(api.fetchDashboardDistribution).mockResolvedValue({ total: 0, by_type: [], by_severity: [] });
     vi.mocked(api.fetchDashboardRecent).mockResolvedValue([]);
-    vi.mocked(api.fetchDashboardTopIocs).mockResolvedValue([]);
+    vi.mocked(api.fetchDashboardTopIocs).mockResolvedValue({ items: [], total: 0, limit: 10, window: "24h" });
     vi.mocked(api.fetchThreats).mockResolvedValue({ count: 0, items: [] });
     vi.mocked(api.fetchGeoDistribution).mockResolvedValue({
       provider: null,

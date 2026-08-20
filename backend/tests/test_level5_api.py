@@ -62,17 +62,24 @@ def _fake_analytics():
         def recent(self, limit=10):
             return [_FINDING]
 
-        def top_iocs(self, limit=10):
-            return [
-                {
-                    "indicator_type": "cve",
-                    "indicator_value": "CVE-2024-1234",
-                    "occurrences": 1,
-                    "max_risk": 90,
-                    "severity": "high",
-                    "last_seen": "2026-08-14T00:00:00+00:00",
-                }
-            ]
+        def top_iocs(self, limit=10, indicator_type=None, hours=24):
+            return {
+                "items": [
+                    {
+                        "indicator_type": "cve",
+                        "indicator_value": "CVE-2024-1234",
+                        "occurrences": 1,
+                        "max_risk": 90,
+                        "severity": "high",
+                        "last_seen": "2026-08-14T00:00:00+00:00",
+                        "source_name": "darknet_paste",
+                        "sources": ["darknet_paste"],
+                    }
+                ],
+                "total": 1,
+                "limit": limit,
+                "window": f"{hours}h" if hours else "all",
+            }
 
     return Fake()
 
@@ -235,7 +242,10 @@ def test_dashboard_top_iocs(monkeypatch):
     monkeypatch.setattr(dashboard_api, "_analytics", lambda: _fake_analytics())
     response = TestClient(app).get("/dashboard/top-iocs")
     assert response.status_code == 200
-    assert response.json()[0]["indicator_value"] == "CVE-2024-1234"
+    body = response.json()
+    assert body["items"][0]["indicator_value"] == "CVE-2024-1234"
+    assert body["total"] >= 1
+    assert body["window"] == "24h"
 
 
 # --------------------------------------------------------------------------- #
