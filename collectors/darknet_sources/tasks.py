@@ -27,7 +27,7 @@ except ImportError:  # pragma: no cover - standalone test import
 
 logger = structlog.get_logger(__name__)
 
-TASK_NAME_PREFIX = "darknet_sources.tasks"
+TASK_NAME_PREFIX = "collectors.darknet_sources.tasks"
 
 
 def _settings() -> DarknetSourcesSettings:
