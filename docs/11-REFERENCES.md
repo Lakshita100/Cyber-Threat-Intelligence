@@ -14,8 +14,11 @@ These define the intended project terminology and proposed stack.
 Python virtual environments:
 https://docs.python.org/3/library/venv.html
 
-Scrapy installation:
-https://docs.scrapy.org/en/latest/intro/install.html
+requests (HTTP + SOCKS5 for Tor):
+https://requests.readthedocs.io/
+
+selectolax (non-executing HTML parsing):
+https://selectolax.readthedocs.io/
 
 Docker Compose:
 https://docs.docker.com/compose/
