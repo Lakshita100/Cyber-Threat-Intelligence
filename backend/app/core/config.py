@@ -1,7 +1,15 @@
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
+    """Global API settings, read from environment variables and ``.env``.
+
+    Mirrors the env_file=".env" convention used by the collector, ingestion,
+    enrichment, persistence and TAXII settings classes.
+    """
+
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
     app_env: str = "development"
     redis_host: str = "redis"
     redis_port: int = 6379
