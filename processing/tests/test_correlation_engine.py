@@ -7,7 +7,6 @@ is unreachable, mirroring the darknet_sources/Postgres test convention.
 
 from __future__ import annotations
 
-import neo4j
 import pytest
 from neo4j import GraphDatabase
 
@@ -23,7 +22,7 @@ def _neo4j_reachable() -> bool:
     try:
         with GraphDatabase.driver(_URI, auth=_AUTH, connection_timeout=2) as driver:
             driver.verify_connectivity()
-    except (OSError, neo4j.exceptions.Neo4jError, ValueError):
+    except Exception:  # noqa: BLE001 - any connectivity failure skips
         return False
     else:
         return True
