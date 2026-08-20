@@ -15,7 +15,7 @@ reflects the entire persisted dataset within the requested window.
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, TypedDict
 
 import psycopg
 
@@ -25,6 +25,12 @@ from app.services.iocs import IOCSearch
 
 _SEVERITY_RANK = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0, "none": 0}
 _CRITICAL_SEVERITIES = ("critical", "high")
+
+
+class SharedIndicator(TypedDict):
+    value: str
+    sources: list[str]
+    source_count: int
 
 CATEGORY_KEYWORDS: dict[str, list[str]] = {
     "ransomware": ["ransomware", "lockbit", "conti", "cryptolocker", ".locked", "decryptor"],
@@ -246,7 +252,7 @@ class AIInsights:
             value = str(row.get("indicator_value") or "")
             by_value.setdefault(value, set()).add(str(row.get("source_name") or ""))
             by_type.setdefault(str(row.get("indicator_type") or ""), set()).add(value)
-        shared = [
+        shared: list[SharedIndicator] = [
             {"value": v, "sources": sorted(s), "source_count": len(s)}
             for v, s in by_value.items()
             if len(s) >= 2
