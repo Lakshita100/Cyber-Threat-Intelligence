@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.ai import router as ai_router
 from app.api.alerts import router as alerts_router
 from app.api.cases import router as cases_router
+from app.api.collectors import router as collectors_router
 from app.api.correlation_graph import router as correlation_graph_router
 from app.api.correlations import router as correlations_router
 from app.api.dashboard import router as dashboard_router
@@ -48,6 +49,7 @@ app.include_router(notes_router)
 app.include_router(search_router)
 app.include_router(geo_router)
 app.include_router(settings_router)
+app.include_router(collectors_router)
 app.include_router(threat_stories_router)
 app.include_router(correlation_graph_router)
 app.include_router(investigations_v2_router)
