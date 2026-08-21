@@ -1,5 +1,16 @@
-import { useCallback, useEffect, useState } from "react";
-import { CollectorInfo, DataSource, fetchCollectors, fetchDataSources } from "../api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  CollectorInfo,
+  CollectorRunResponse,
+  CollectorRunAllResponse,
+  CollectorStatusInfo,
+  DataSource,
+  fetchCollectors,
+  fetchDataSources,
+  fetchCollectorStatuses,
+  runCollector,
+  runAllCollectors,
+} from "../api";
 import { Card } from "../components/Card";
 import { PageHeader } from "../components/PageHeader";
 import EmptyState from "../components/EmptyState";
@@ -14,12 +25,22 @@ type SettingsTab =
   | "ai_settings"
   | "user_roles";
 
+type RunAllState = "idle" | "running" | "success" | "error";
+
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingsTab>("sources");
   const [collectors, setCollectors] = useState<CollectorInfo[]>([]);
   const [sources, setSources] = useState<DataSource[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Collector run states
+  const [runAllState, setRunAllState] = useState<RunAllState>("idle");
+  const [runAllResult, setRunAllResult] = useState<CollectorRunAllResponse | null>(null);
+  const [runningCollectors, setRunningCollectors] = useState<Set<string>>(new Set());
+  const [collectorResults, setCollectorResults] = useState<Map<string, CollectorRunResponse>>(new Map());
+  const [collectorStatuses, setCollectorStatuses] = useState<Map<string, CollectorStatusInfo>>(new Map());
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -34,9 +55,148 @@ export default function SettingsPage() {
     }
   }, []);
 
+  const loadStatuses = useCallback(async () => {
+    try {
+      const res = await fetchCollectorStatuses();
+      const map = new Map<string, CollectorStatusInfo>();
+      for (const info of res.collectors) {
+        map.set(info.name, info);
+      }
+      setCollectorStatuses(map);
+    } catch {
+      // Status fetch is best-effort
+    }
+  }, []);
+
   useEffect(() => {
     void load();
-  }, [load]);
+    void loadStatuses();
+  }, [load, loadStatuses]);
+
+  // Poll statuses while any collector is running
+  useEffect(() => {
+    const hasRunning = runAllState === "running" || runningCollectors.size > 0;
+    if (hasRunning) {
+      pollRef.current = setInterval(() => {
+        void loadStatuses();
+      }, 3000);
+    } else if (pollRef.current) {
+      clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+    return () => {
+      if (pollRef.current) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+    };
+  }, [runAllState, runningCollectors.size, loadStatuses]);
+
+  // Handle Run All
+  const handleRunAll = useCallback(async () => {
+    if (runAllState === "running") return;
+    setRunAllState("running");
+    setRunAllResult(null);
+    try {
+      const res = await runAllCollectors();
+      setRunAllResult(res);
+      setRunAllState("success");
+      const running = new Set<string>();
+      for (const r of res.results) {
+        if (r.status === "queued" && r.task_id) {
+          running.add(r.collector);
+          setCollectorResults((prev) => {
+            const next = new Map(prev);
+            next.set(r.collector, { status: r.status, collector: r.collector, task_id: r.task_id, message: r.message });
+            return next;
+          });
+        }
+      }
+      setRunningCollectors(running);
+      setTimeout(() => {
+        setRunAllState("idle");
+        setRunAllResult(null);
+        setRunningCollectors(new Set());
+        setCollectorResults(new Map());
+        void loadStatuses();
+      }, 5000);
+    } catch {
+      setRunAllState("error");
+      setTimeout(() => setRunAllState("idle"), 3000);
+    }
+  }, [runAllState, loadStatuses]);
+
+  // Handle individual Run Now
+  const handleRunNow = useCallback(
+    async (name: string) => {
+      if (runningCollectors.has(name)) return;
+      setRunningCollectors((prev) => new Set(prev).add(name));
+      setCollectorResults((prev) => {
+        const next = new Map(prev);
+        next.set(name, { status: "queued", collector: name, task_id: null, message: "Queuing..." });
+        return next;
+      });
+      try {
+        const res = await runCollector(name);
+        setCollectorResults((prev) => {
+          const next = new Map(prev);
+          next.set(name, res);
+          return next;
+        });
+        if (res.status === "queued") {
+          setTimeout(() => {
+            setRunningCollectors((prev) => {
+              const next = new Set(prev);
+              next.delete(name);
+              return next;
+            });
+            setCollectorResults((prev) => {
+              const next = new Map(prev);
+              next.delete(name);
+              return next;
+            });
+            void loadStatuses();
+          }, 5000);
+        } else {
+          setRunningCollectors((prev) => {
+            const next = new Set(prev);
+            next.delete(name);
+            return next;
+          });
+        }
+      } catch {
+        setCollectorResults((prev) => {
+          const next = new Map(prev);
+          next.set(name, { status: "error", collector: name, task_id: null, message: "Request failed" });
+          return next;
+        });
+        setRunningCollectors((prev) => {
+          const next = new Set(prev);
+          next.delete(name);
+          return next;
+        });
+      }
+    },
+    [runningCollectors, loadStatuses],
+  );
+
+  const runAllLabel =
+    runAllState === "running"
+      ? "Running Collectors..."
+      : runAllState === "success"
+        ? "Collection Complete"
+        : runAllState === "error"
+          ? "Collection Failed"
+          : "Run All Collectors";
+
+  const runAllClass =
+    runAllState === "running"
+      ? "collector-run-all-btn running"
+      : runAllState === "success"
+        ? "collector-run-all-btn success"
+        : runAllState === "error"
+          ? "collector-run-all-btn error"
+          : "collector-run-all-btn";
 
   return (
     <div className="page page-wide">
@@ -130,31 +290,108 @@ export default function SettingsPage() {
           )}
 
           {activeTab === "collectors" && (
-            <Card title="Collectors Configuration">
+            <Card>
+              <div className="collector-config-header">
+                <h3 className="tdna-section-title" style={{ margin: 0 }}>Collectors Configuration</h3>
+                <button
+                  className={runAllClass}
+                  onClick={handleRunAll}
+                  disabled={runAllState === "running"}
+                >
+                  {runAllState === "running" && <span className="collector-btn-spinner" />}
+                  {runAllLabel}
+                </button>
+              </div>
+
+              {runAllResult && (
+                <div className={`collector-run-all-result ${runAllResult.status}`}>
+                  <div className="collector-run-all-summary">
+                    <span className="mono font-bold">
+                      {runAllResult.queued} queued
+                    </span>
+                    <span className="muted">
+                      {runAllResult.skipped} skipped
+                    </span>
+                    {runAllResult.failed > 0 && (
+                      <span className="text-red-400">
+                        {runAllResult.failed} failed
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {!loading && collectors.length === 0 && (
                 <EmptyState title="No collectors" detail="No collector configuration found." />
               )}
               <div className="collector-grid">
-                {collectors.map((c) => (
-                  <div key={c.name} className="collector-item card p-3">
-                    <div className="collector-head flex justify-between">
-                      <span className="mono font-bold">{c.name}</span>
-                      <span className={`chip ${c.enabled ? "chip-ok" : ""}`}>
-                        {c.enabled ? "enabled" : "disabled"}
-                      </span>
-                    </div>
-                    <div className="muted text-xs mt-1">{c.source_type}</div>
-                    {(c.feed_url || c.feed_urls?.length) && (
-                      <div className="collector-url mono text-xs mt-1">
-                        {c.feed_url ??
-                          (c.feed_urls && c.feed_urls.length > 0 ? c.feed_urls.join(", ") : "no feeds configured")}
+                {collectors.map((c) => {
+                  const isRunning = runningCollectors.has(c.name);
+                  const result = collectorResults.get(c.name);
+                  const statusInfo = collectorStatuses.get(c.name);
+                  return (
+                    <div key={c.name} className="collector-item card p-3">
+                      <div className="collector-head flex justify-between">
+                        <span className="mono font-bold">{c.name}</span>
+                        <span className={`chip ${c.enabled ? "chip-ok" : ""}`}>
+                          {c.enabled ? "enabled" : "disabled"}
+                        </span>
                       </div>
-                    )}
-                    {c.schedule_interval_seconds != null && (
-                      <div className="muted text-xs mt-1">interval: {c.schedule_interval_seconds}s</div>
-                    )}
-                  </div>
-                ))}
+                      <div className="muted text-xs mt-1">{c.source_type}</div>
+                      {(c.feed_url || c.feed_urls?.length) && (
+                        <div className="collector-url mono text-xs mt-1">
+                          {c.feed_url ??
+                            (c.feed_urls && c.feed_urls.length > 0 ? c.feed_urls.join(", ") : "no feeds configured")}
+                        </div>
+                      )}
+                      {c.schedule_interval_seconds != null && (
+                        <div className="muted text-xs mt-1">interval: {c.schedule_interval_seconds}s</div>
+                      )}
+
+                      {(isRunning || result || (statusInfo && statusInfo.status !== "idle")) && (
+                        <div className="collector-run-status mt-2">
+                          {isRunning && (
+                            <div className="collector-status-running flex items-center gap-2">
+                              <span className="collector-btn-spinner small" />
+                              <span className="text-xs">Collecting...</span>
+                            </div>
+                          )}
+                          {result && !isRunning && result.status === "queued" && (
+                            <div className="collector-status-queued text-xs">
+                              Task queued: {result.task_id?.slice(0, 8)}...
+                            </div>
+                          )}
+                          {result && !isRunning && result.status === "error" && (
+                            <div className="collector-status-error text-xs text-red-400">
+                              {result.message || "Collection failed"}
+                            </div>
+                          )}
+                          {result && !isRunning && result.status === "already_running" && (
+                            <div className="collector-status-already text-xs text-yellow-400">
+                              Already running
+                            </div>
+                          )}
+                          {statusInfo && statusInfo.status === "success" && !isRunning && (
+                            <div className="collector-status-success text-xs text-green-400">
+                              Last: {statusInfo.items_collected ?? "?"} items
+                              {statusInfo.duration_seconds != null && ` (${statusInfo.duration_seconds.toFixed(1)}s)`}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="collector-actions mt-2">
+                        <button
+                          className="collector-run-btn"
+                          onClick={() => handleRunNow(c.name)}
+                          disabled={isRunning || !c.enabled}
+                        >
+                          {isRunning ? "Running..." : "Run Now"}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </Card>
           )}

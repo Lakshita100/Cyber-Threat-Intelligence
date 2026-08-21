@@ -478,6 +478,68 @@ export interface CollectorInfo {
 }
 
 // ---------------------------------------------------------------------------
+// Collector run / status
+// ---------------------------------------------------------------------------
+
+export interface CollectorRunResult {
+  collector: string;
+  status: string;
+  task_id: string | null;
+  message: string | null;
+}
+
+export interface CollectorRunResponse {
+  status: string;
+  collector: string;
+  task_id: string | null;
+  message: string | null;
+}
+
+export interface CollectorRunAllResponse {
+  status: string;
+  queued: number;
+  skipped: number;
+  failed: number;
+  results: CollectorRunResult[];
+}
+
+export interface CollectorStatusInfo {
+  name: string;
+  enabled: boolean;
+  task_name: string;
+  status: string;
+  started_at: string | null;
+  completed_at: string | null;
+  duration_seconds: number | null;
+  items_collected: number | null;
+  task_id: string | null;
+  error: string | null;
+  schedule_interval_seconds: number | null;
+  source_type: string | null;
+  feed_url: string | null;
+}
+
+export interface CollectorStatusResponse {
+  collectors: CollectorStatusInfo[];
+}
+
+export function runCollector(collectorName: string): Promise<CollectorRunResponse> {
+  return request<CollectorRunResponse>(`/collectors/${encodeURIComponent(collectorName)}/run`, {
+    method: "POST",
+  });
+}
+
+export function runAllCollectors(): Promise<CollectorRunAllResponse> {
+  return request<CollectorRunAllResponse>("/collectors/run-all", {
+    method: "POST",
+  });
+}
+
+export function fetchCollectorStatuses(): Promise<CollectorStatusResponse> {
+  return request<CollectorStatusResponse>("/collectors/status");
+}
+
+// ---------------------------------------------------------------------------
 // correlation graph
 // ---------------------------------------------------------------------------
 

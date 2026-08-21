@@ -24,7 +24,7 @@ class IngestionSettings(BaseSettings):
     #: Celery queue that carries normalized events into processing workers.
     celery_queue: str = "cti.ingestion"
     #: How often the dispatcher drains the raw collector queue.
-    poll_interval_seconds: float = 1.0
+    poll_interval_seconds: float = 5.0
 
     @property
     def redis_url(self) -> str:
