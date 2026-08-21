@@ -61,15 +61,20 @@ CREATE TABLE IF NOT EXISTS case_items (
 CREATE INDEX IF NOT EXISTS idx_case_items_case ON case_items (case_id);
 
 CREATE TABLE IF NOT EXISTS investigations (
-    id            BIGSERIAL PRIMARY KEY,
-    title         TEXT NOT NULL,
-    ioc_type      TEXT,
-    ioc_value     TEXT,
-    finding_id    BIGINT,
-    notes         TEXT NOT NULL DEFAULT '',
-    analyst       TEXT NOT NULL DEFAULT 'analyst',
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+    id                 BIGSERIAL PRIMARY KEY,
+    title              TEXT NOT NULL,
+    ioc_type           TEXT,
+    ioc_value          TEXT,
+    finding_id         BIGINT,
+    notes              TEXT NOT NULL DEFAULT '',
+    analyst            TEXT NOT NULL DEFAULT 'analyst',
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    status             VARCHAR(50) NOT NULL DEFAULT 'ACTIVE',
+    first_seen         TIMESTAMPTZ,
+    last_seen          TIMESTAMPTZ,
+    overall_risk       INTEGER CHECK (overall_risk BETWEEN 0 AND 100),
+    overall_confidence INTEGER CHECK (overall_confidence BETWEEN 0 AND 100)
 );
 
 CREATE TABLE IF NOT EXISTS notes (

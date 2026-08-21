@@ -6,10 +6,10 @@ from app.api.alerts import router as alerts_router
 from app.api.cases import router as cases_router
 from app.api.correlation_graph import router as correlation_graph_router
 from app.api.correlations import router as correlations_router
-from app.api.investigations_v2 import router as investigations_v2_router
 from app.api.dashboard import router as dashboard_router
 from app.api.findings import router as findings_router
 from app.api.geo import router as geo_router
+from app.api.investigations_v2 import router as investigations_v2_router
 from app.api.iocs import router as iocs_router
 from app.api.knowledge import router as knowledge_router
 from app.api.notes import router as notes_router

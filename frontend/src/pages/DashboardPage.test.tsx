@@ -18,6 +18,7 @@ vi.mock("../api", async (importOriginal) => {
     fetchGeoMarkers: vi.fn(),
     fetchAiInsights: vi.fn(),
     fetchKnowledge: vi.fn(),
+    fetchActiveThreatStories: vi.fn(),
   };
 });
 
@@ -54,6 +55,7 @@ describe("DashboardPage", () => {
     vi.mocked(api.fetchGeoMarkers).mockReset();
     vi.mocked(api.fetchAiInsights).mockReset();
     vi.mocked(api.fetchKnowledge).mockReset();
+    vi.mocked(api.fetchActiveThreatStories).mockReset();
 
     vi.mocked(api.fetchDashboardSummary).mockResolvedValue(SUMMARY);
     vi.mocked(api.fetchDashboardTrends).mockResolvedValue([]);
@@ -79,6 +81,7 @@ describe("DashboardPage", () => {
       recommended_actions: [],
     });
     vi.mocked(api.fetchKnowledge).mockResolvedValue({ categories: [], articles: [], total: 0 });
+    vi.mocked(api.fetchActiveThreatStories).mockResolvedValue([]);
   });
 
   afterEach(() => {

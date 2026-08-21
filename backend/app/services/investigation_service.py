@@ -5,9 +5,10 @@ Builds complete investigation DTOs directly from Neo4j graph data.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 from collections import defaultdict
-from datetime import UTC, datetime, timedelta
+from datetime import datetime
 from typing import Any
 
 import structlog
@@ -31,17 +32,15 @@ class InvestigationService:
 
     def close(self) -> None:
         if self._driver:
-            try:
+            with contextlib.suppress(Exception):
                 self._driver.close()
-            except Exception:
-                pass
             self._driver = None
 
     def health(self) -> dict[str, Any]:
         try:
             driver = self._get_driver()
             driver.verify_connectivity()
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             return {"neo4j_connected": False, "error": str(e)}
         with driver.session() as session:
             node_counts = {}
@@ -58,7 +57,7 @@ class InvestigationService:
                     "WITH e1, e2, count(DISTINCT i) AS shared WHERE shared >= 2 RETURN count(*) AS cnt"
                 ).data()
                 cluster_count = rows[0]["cnt"] if rows else 0
-            except Exception:
+            except Exception:  # noqa: BLE001
                 pass
         return {
             "neo4j_connected": True,
@@ -91,7 +90,7 @@ class InvestigationService:
         try:
             driver = self._get_driver()
             driver.verify_connectivity()
-        except Exception:
+        except Exception:  # noqa: BLE001
             return []
         with driver.session() as session:
             rows = session.run(
@@ -128,7 +127,7 @@ class InvestigationService:
         for e in set(adjacency.keys()):
             clusters_map[find(e)].append(e)
         clusters = []
-        for root, events in clusters_map.items():
+        for _root, events in clusters_map.items():
             if len(events) < 2:
                 continue
             all_shared: set[str] = set()
@@ -150,7 +149,7 @@ class InvestigationService:
         try:
             driver = self._get_driver()
             driver.verify_connectivity()
-        except Exception:
+        except Exception:  # noqa: BLE001
             return None
         with driver.session() as session:
             event_rows = session.run(
@@ -236,7 +235,7 @@ class InvestigationService:
         reasons = self._build_reasons(cluster, source_count, cve_count, event_ids, technique_rows)
         story_hash = hashlib.md5("|".join(sorted(event_ids)).encode()).hexdigest()[:12]
 
-        graph_nodes, graph_edges, seen_nodes = self._build_graph(
+        graph_nodes, graph_edges, _seen_nodes = self._build_graph(
             event_rows, indicator_rows, source_rows, cve_rows, technique_rows, co_occur_rows
         )
 
