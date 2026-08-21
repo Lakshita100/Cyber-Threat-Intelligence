@@ -211,7 +211,7 @@ class GraphCorrelationService:
             })
 
         # Sort by size (largest clusters first)
-        clusters.sort(key=lambda c: c["event_count"], reverse=True)
+        clusters.sort(key=lambda c: int(c["event_count"]), reverse=True)  # type: ignore[call-overload]
         return clusters
 
     def _build_story(self, driver, cluster: dict[str, Any]) -> dict[str, Any] | None:
@@ -433,7 +433,7 @@ class GraphCorrelationService:
         for ind in indicators:
             type_counts[ind["type"]] += 1
 
-        dominant_type = max(type_counts, key=type_counts.get) if type_counts else ""
+        dominant_type = max(type_counts, key=lambda k: type_counts[k]) if type_counts else ""
 
         # Find the highest-risk indicator
         high_risk = [i for i in indicators if (i.get("risk") or 0) >= 0.8]

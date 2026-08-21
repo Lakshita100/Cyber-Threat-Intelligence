@@ -139,7 +139,7 @@ class InvestigationService:
                             all_shared.update(edge_data[key]["sv"])
             clusters.append({"events": events, "shared_indicators": list(all_shared),
                              "event_count": len(events), "indicator_overlap": len(all_shared)})
-        clusters.sort(key=lambda c: c["event_count"], reverse=True)
+        clusters.sort(key=lambda c: int(c["event_count"]), reverse=True)  # type: ignore[call-overload]
         return clusters
 
     def _build_investigation(self, cluster: dict[str, Any]) -> dict[str, Any] | None:
