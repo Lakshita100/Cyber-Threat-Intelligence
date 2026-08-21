@@ -17,8 +17,10 @@ import {
   Finding,
   GeoMarker,
   ThreatEvent,
+  ThreatStory,
   TopIoc,
   TrendPoint,
+  fetchActiveThreatStories,
   fetchDashboardDistribution,
   fetchDashboardRecent,
   fetchDashboardSummary,
@@ -33,6 +35,7 @@ import { Card } from "../components/Card";
 import EmptyState from "../components/EmptyState";
 import { SeverityBadge } from "../components/Badges";
 import ThreatMapComponent from "../components/ThreatMap";
+import { getRiskColor } from "../components/RiskMeter";
 
 const REFRESH_MS = 15_000;
 
@@ -61,6 +64,7 @@ export default function DashboardPage() {
   const [iocError, setIocError] = useState<string | null>(null);
   const [iocTab, setIocTab] = useState<string>("ips");
   const [news, setNews] = useState<ThreatEvent[]>([]);
+  const [activeStories, setActiveStories] = useState<ThreatStory[]>([]);
   const [markers, setMarkers] = useState<GeoMarker[]>([]);
   const [markerError, setMarkerError] = useState<string | null>(null);
   const [aiQuery, setAiQuery] = useState("");
@@ -101,6 +105,12 @@ export default function DashboardPage() {
       setMarkerError(null);
     } catch {
       setMarkerError("unavailable");
+    }
+    try {
+      const stories = await fetchActiveThreatStories(5);
+      setActiveStories(stories);
+    } catch {
+      setActiveStories([]);
     }
   }, [trendHours, iocTab]);
 
@@ -398,6 +408,60 @@ export default function DashboardPage() {
                   </Link>
                 ))}
               </div>
+            </Card>
+          </div>
+
+          {/* ── ROW 4: Active Threat Stories ── */}
+          <div className="dash-row">
+            <Card
+              title="Active Threat Stories"
+              actions={<Link to="/threat-feed" className="btn-link">View All</Link>}
+            >
+              {activeStories.length === 0 ? (
+                <EmptyState
+                  title="No active threat stories"
+                  detail="Stories are built automatically as findings are correlated into evidence-backed investigations."
+                />
+              ) : (
+                <table className="mini-table" style={{ width: "100%" }}>
+                  <thead>
+                    <tr>
+                      <th>Story</th>
+                      <th>Status</th>
+                      <th>Risk</th>
+                      <th>Confidence</th>
+                      <th>Findings</th>
+                      <th>Sources</th>
+                      <th>Last Seen</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activeStories.map((s) => (
+                      <tr key={s.id}>
+                        <td>
+                          <Link to={`/threat-stories/${s.id}`} className="btn-link" style={{ fontSize: 11 }}>
+                            {s.title}
+                          </Link>
+                        </td>
+                        <td>
+                          <span className={`status-badge story-status-${(s.status || "ACTIVE").toLowerCase()}`}>
+                            {s.status}
+                          </span>
+                        </td>
+                        <td>
+                          <span className="mono font-bold" style={{ color: s.overall_risk != null ? getRiskColor(s.overall_risk) : "#6b7280" }}>
+                            {s.overall_risk ?? "—"}
+                          </span>
+                        </td>
+                        <td className="muted">{s.overall_confidence != null ? `${s.overall_confidence}%` : "—"}</td>
+                        <td>{s.finding_count}</td>
+                        <td>{s.source_count}</td>
+                        <td className="muted" style={{ whiteSpace: "nowrap" }}>{formatRelative(s.last_seen)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </Card>
           </div>
 

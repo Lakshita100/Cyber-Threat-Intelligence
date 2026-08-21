@@ -70,6 +70,9 @@ def persist_event(self, payload: str) -> str:
     pg_written = _write_postgres(settings, processed, event_id)
     neo_written = _write_neo4j(settings, processed, event_id)
 
+    if pg_written > 0:
+        _correlate_event(settings, processed, event_id)
+
     logger.info(
         "event_persisted",
         event_id=event_id,
@@ -99,6 +102,58 @@ def _write_neo4j(settings: PersistenceSettings, processed: dict, event_id: str) 
         return written
     finally:
         writer.close()
+
+
+def _correlate_event(settings: PersistenceSettings, processed: dict, event_id: str) -> None:
+    """Best-effort Threat Story correlation after findings are persisted.
+
+    Runs after the PostgreSQL write so stories are built from normalized,
+    risk-scored findings. Correlation is strictly optional: any failure is
+    logged and must never block or fail the persistence task.
+    """
+    from datetime import UTC, datetime
+
+    from app.services.threat_story import ThreatStoryService
+
+    findings = processed.get("findings") or []
+    indicators = [
+        (str(f["indicator"]["type"]), str(f["indicator"]["value"]))
+        for f in findings
+        if f.get("indicator")
+        and f["indicator"].get("type")
+        and f["indicator"].get("value")
+    ]
+    if not indicators:
+        return
+    event = processed.get("event") or {}
+    source = event.get("source") or {}
+    collected_raw = event.get("collected_at")
+    try:
+        collected = (
+            datetime.fromisoformat(str(collected_raw).replace("Z", "+00:00"))
+            if collected_raw
+            else datetime.now(UTC)
+        )
+    except ValueError:
+        collected = datetime.now(UTC)
+
+    service = ThreatStoryService(
+        settings.postgres_url,
+        neo4j_uri=settings.neo4j_uri,
+        neo4j_auth=(settings.neo4j_username, settings.neo4j_password),
+    )
+    try:
+        outcome = service.correlate_event(
+            event_id,
+            source_name=str(source.get("name") or ""),
+            source_type=str(source.get("type") or ""),
+            source_url=source.get("url"),
+            collected_at=collected,
+            indicators=indicators,
+        )
+        logger.info("threat_story_correlated", event_id=event_id, **outcome)
+    except Exception:
+        logger.exception("threat_story_correlation_failed", event_id=event_id)
 
 
 __all__ = ["PersistenceSettings", "persist_event"]

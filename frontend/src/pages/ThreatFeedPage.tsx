@@ -2,8 +2,18 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ThreatEvent,
+  ThreatStory,
+  ThreatStoryDetail,
+  ThreatStoryEntity,
+  ThreatStorySummary,
+  GraphStory,
+  InvestigationDetail,
+  ThreatFeedStatistics,
   fetchThreat,
-  fetchThreats,
+  fetchThreatFeed,
+  fetchThreatStory,
+  fetchGraphStories,
+  fetchInvestigationsV2,
   formatRelative,
   formatTime,
 } from "../api";
@@ -11,12 +21,14 @@ import { Card } from "../components/Card";
 import EmptyState from "../components/EmptyState";
 import { PageHeader } from "../components/PageHeader";
 import { SeverityBadge } from "../components/Badges";
-import RiskMeter from "../components/RiskMeter";
+import RiskMeter, { getRiskColor, getRiskLabel } from "../components/RiskMeter";
 import Timeline from "../components/Timeline";
 
 const PAGE_SIZE = 20;
 
 const SEVERITIES = ["", "critical", "high", "medium", "low"];
+
+const SOURCE_TYPES = ["", "darknet", "news", "threat-database", "clearweb", "darknet-forum", "rss", "otx"];
 
 interface Filters {
   severity: string;
@@ -28,6 +40,12 @@ interface Filters {
 export default function ThreatFeedPage() {
   const [events, setEvents] = useState<ThreatEvent[]>([]);
   const [total, setTotal] = useState(0);
+  const [stories, setStories] = useState<ThreatStory[]>([]);
+  const [graphStories, setGraphStories] = useState<GraphStory[]>([]);
+  const [investigations, setInvestigations] = useState<InvestigationDetail[]>([]);
+  const [storyTotal, setStoryTotal] = useState(0);
+  const [graphStoryTotal, setGraphStoryTotal] = useState(0);
+  const [stats, setStats] = useState<ThreatFeedStatistics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filters, setFilters] = useState<Filters>({ severity: "", source_type: "", q: "", offset: 0 });
@@ -37,13 +55,14 @@ export default function ThreatFeedPage() {
     setLoading(true);
     setError(null);
     try {
-      const page = await fetchThreats({
+      const response = await fetchThreatFeed({
         severity: f.severity || undefined,
         source_type: f.source_type || undefined,
         limit: PAGE_SIZE,
         offset: f.offset,
+        story_limit: 20,
       });
-      let items = page.items;
+      let items = response.events.items;
       if (f.q.trim()) {
         const needle = f.q.trim().toLowerCase();
         items = items.filter(
@@ -55,7 +74,23 @@ export default function ThreatFeedPage() {
         );
       }
       setEvents(items);
-      setTotal(page.count);
+      setTotal(response.events.count);
+      setStories(response.stories.items);
+      setStoryTotal(response.stories.count);
+      setStats(response.statistics);
+
+      // Also fetch graph-derived stories and investigations
+      try {
+        const [graphRes, invRes] = await Promise.all([
+          fetchGraphStories(20),
+          fetchInvestigationsV2(20),
+        ]);
+        setGraphStories(graphRes.stories);
+        setGraphStoryTotal(graphRes.total);
+        setInvestigations(invRes.items);
+      } catch {
+        // Degrade gracefully
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : "failed to load threat feed");
     } finally {
@@ -87,15 +122,47 @@ export default function ThreatFeedPage() {
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const page = Math.floor(filters.offset / PAGE_SIZE);
 
+  const lastUpdatedRelative = stats?.last_updated ? formatRelative(stats.last_updated) : "—";
+
+  // Merge stories: prefer PG stories, then investigations, then graph stories
+  const hasPgStories = stories.length > 0;
+  const hasInvestigations = investigations.length > 0;
+  const displayStories = hasPgStories ? stories : [];
+  const displayInvestigations = !hasPgStories ? investigations : [];
+  const displayGraphStories = !hasPgStories && !hasInvestigations ? graphStories : [];
+
   return (
     <div className="page page-wide">
       <PageHeader
         title="Threat Feed"
-        subtitle={total > 0 ? `${total} grouped threat events from real findings` : "Grouped by event + source"}
+        subtitle="Live threat intelligence correlated from collected OSINT findings"
       />
 
       {error && <div className="banner error">Error: {error}</div>}
 
+      {/* ── Statistics Header ── */}
+      <div className="tf-stats">
+        <div className="tf-stat-card">
+          <span className="tf-stat-value mono font-bold">{stats?.total_events ?? (loading ? "—" : 0)}</span>
+          <span className="tf-stat-label">threat events</span>
+        </div>
+        <div className="tf-stat-card">
+          <span className="tf-stat-value mono font-bold">{hasPgStories ? storyTotal : graphStoryTotal}</span>
+          <span className="tf-stat-label">{hasPgStories ? "correlated stories" : "graph-derived stories"}</span>
+        </div>
+        <div className="tf-stat-card">
+          <span className="tf-stat-value mono font-bold" style={{ color: "#ea580c" }}>
+            {stats?.critical_high_count ?? (loading ? "—" : 0)}
+          </span>
+          <span className="tf-stat-label">high/critical</span>
+        </div>
+        <div className="tf-stat-card tf-stat-time">
+          <span className="tf-stat-label">Last updated</span>
+          <span className="mono" style={{ color: "#94a3b8", fontSize: 12 }}>{lastUpdatedRelative}</span>
+        </div>
+      </div>
+
+      {/* ── Filter / Search Bar ── */}
       <form className="feed-filters" onSubmit={onSearch}>
         <input
           className="search-input"
@@ -119,7 +186,7 @@ export default function ThreatFeedPage() {
           onChange={(e) => setFilters((f) => ({ ...f, source_type: e.target.value, offset: 0 }))}
           aria-label="Source type filter"
         >
-          {["", "darknet", "news", "threat-database", "clearweb", "darknet-forum", "rss", "otx"].map((s) => (
+          {SOURCE_TYPES.map((s) => (
             <option key={s} value={s}>
               {s ? `source: ${s}` : "all sources"}
             </option>
@@ -127,77 +194,678 @@ export default function ThreatFeedPage() {
         </select>
       </form>
 
-      {loading && <div className="banner">Loading threat feed…</div>}
-
-      {!loading && events.length === 0 && !error && (
-        <EmptyState title="No threat events" detail="No findings match the current filters." />
+      {loading && (
+        <>
+          <div className="tf-skeleton-section">
+            <div className="tf-skeleton-title" />
+            <div className="tf-skeleton-card" />
+            <div className="tf-skeleton-card" />
+          </div>
+        </>
       )}
 
-      <div className="feed-list">
-        {events.map((evt) => (
-          <Card key={`${evt.event_id}:${evt.source_name}`} className="feed-item">
-            <div className="feed-row">
-              <div className="feed-main">
-                <div className="feed-title">
-                  {evt.title}
-                  <SeverityBadge severity={evt.severity} />
-                </div>
-                {evt.description && <div className="feed-desc">{evt.description}</div>}
-                <div className="feed-meta">
-                  <span className="mono">{evt.event_id}</span>
-                  <span className="muted">·</span>
-                  <span>{evt.source_name}</span>
-                  <span className="muted">·</span>
-                  <span>{evt.indicator_count} indicators</span>
-                  {evt.source_url && (
-                    <a className="muted src-url" href={evt.source_url} target="_blank" rel="noreferrer">
-                      source
-                    </a>
+      {/* ── Correlated Threat Stories ── */}
+      {!loading && (displayStories.length > 0 || displayInvestigations.length > 0 || displayGraphStories.length > 0) && (
+        <section className="tf-section">
+          <div className="tf-section-header">
+            <h2 className="tf-section-title">Correlated Threat Investigations</h2>
+            <span className="muted" style={{ fontSize: 12 }}>
+              {displayInvestigations.length > 0
+                ? `${displayInvestigations.length} investigation(s) derived from Neo4j graph`
+                : displayStories.length > 0
+                  ? `${storyTotal} stor${storyTotal === 1 ? "y" : "ies"} auto-correlated from ${total} events`
+                  : `${graphStoryTotal} stor${graphStoryTotal === 1 ? "y" : "ies"} derived from graph clusters`}
+            </span>
+          </div>
+          <div className="tf-stories-list">
+            {displayInvestigations.map((inv) => (
+              <InvestigationCard key={inv.id} investigation={inv} />
+            ))}
+            {displayStories.map((story) => (
+              <StoryCard key={story.id} story={story} />
+            ))}
+            {displayGraphStories.map((story) => (
+              <GraphStoryCard key={story.id} story={story} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {!loading && displayStories.length === 0 && displayInvestigations.length === 0 && displayGraphStories.length === 0 && total > 0 && (
+        <section className="tf-section">
+          <div className="tf-section-header">
+            <h2 className="tf-section-title">Correlated Threat Stories</h2>
+          </div>
+          <div className="tf-empty-stories">
+            <span className="muted">No correlated threat stories detected yet.</span>
+            <span className="muted" style={{ fontSize: 12 }}>
+              Stories will appear automatically when sufficient evidence is correlated across findings.
+            </span>
+          </div>
+        </section>
+      )}
+
+      {/* ── Raw Threat Events ── */}
+      <section className="tf-section">
+        <div className="tf-section-header">
+          <h2 className="tf-section-title">Raw Threat Events</h2>
+          <span className="muted" style={{ fontSize: 12 }}>
+            Underlying findings contributing to the correlated intelligence above
+          </span>
+        </div>
+
+        {!loading && events.length === 0 && !error && (
+          <EmptyState title="No threat events" detail="No findings match the current filters." />
+        )}
+
+        <div className="feed-list">
+          {events.map((evt) => (
+            <Card key={`${evt.event_id}:${evt.source_name}`} className="feed-item">
+              <div className="feed-row">
+                <div className="feed-main">
+                  <div className="feed-title">
+                    {evt.title}
+                    <SeverityBadge severity={evt.severity} />
+                  </div>
+                  {evt.description && <div className="feed-desc">{evt.description}</div>}
+                  <div className="feed-meta">
+                    <span className="mono">{evt.event_id}</span>
+                    <span className="muted">·</span>
+                    <span>{evt.source_name}</span>
+                    <span className="muted">·</span>
+                    <span>{evt.indicator_count} indicators</span>
+                    {evt.source_url && (
+                      <a className="muted src-url" href={evt.source_url} target="_blank" rel="noreferrer">
+                        source
+                      </a>
+                    )}
+                  </div>
+                  {evt.indicators && evt.indicators.length > 0 && (
+                    <div className="feed-iocs">
+                      {evt.indicators.slice(0, 5).map((i) => (
+                        <span key={i.id} className="chip mono">
+                          {i.indicator_type}:{i.indicator_value}
+                        </span>
+                      ))}
+                      {evt.indicator_count > 5 && <span className="chip">+{evt.indicator_count - 5} more</span>}
+                    </div>
                   )}
                 </div>
-                {evt.indicators && evt.indicators.length > 0 && (
-                  <div className="feed-iocs">
-                    {evt.indicators.slice(0, 5).map((i) => (
-                      <span key={i.id} className="chip mono">
-                        {i.indicator_type}:{i.indicator_value}
-                      </span>
-                    ))}
-                    {evt.indicator_count > 5 && <span className="chip">+{evt.indicator_count - 5} more</span>}
-                  </div>
-                )}
+                <div className="feed-side">
+                  <div className="muted">{formatRelative(evt.created_at)}</div>
+                  <button className="btn-link" onClick={() => void openDetail(evt.event_id, evt.source_name)}>
+                    Detail →
+                  </button>
+                </div>
               </div>
-              <div className="feed-side">
-                <div className="muted">{formatRelative(evt.created_at)}</div>
-                <button className="btn-link" onClick={() => void openDetail(evt.event_id, evt.source_name)}>
-                  Detail →
-                </button>
-              </div>
-            </div>
-          </Card>
-        ))}
-      </div>
-
-      {pages > 1 && (
-        <div className="pagination">
-          <button disabled={page === 0} onClick={() => setFilters((f) => ({ ...f, offset: (page - 1) * PAGE_SIZE }))}>
-            ‹ Prev
-          </button>
-          <span>
-            {page + 1} / {pages}
-          </span>
-          <button
-            disabled={page >= pages - 1}
-            onClick={() => setFilters((f) => ({ ...f, offset: (page + 1) * PAGE_SIZE }))}
-          >
-            Next ›
-          </button>
+            </Card>
+          ))}
         </div>
-      )}
+
+        {pages > 1 && (
+          <div className="pagination">
+            <button disabled={page === 0} onClick={() => setFilters((f) => ({ ...f, offset: (page - 1) * PAGE_SIZE }))}>
+              ‹ Prev
+            </button>
+            <span>
+              {page + 1} / {pages}
+            </span>
+            <button
+              disabled={page >= pages - 1}
+              onClick={() => setFilters((f) => ({ ...f, offset: (page + 1) * PAGE_SIZE }))}
+            >
+              Next ›
+            </button>
+          </div>
+        )}
+      </section>
 
       {selected && <ThreatDetail event={selected} onClose={() => setSelected(null)} />}
     </div>
   );
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Story Card – expandable correlated threat story
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+function StoryCard({ story }: { story: ThreatStory }) {
+  const [expanded, setExpanded] = useState(false);
+  const [detail, setDetail] = useState<ThreatStoryDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<string | null>(null);
+
+  const riskNum = story.overall_risk ?? 0;
+  const riskColor = getRiskColor(riskNum);
+  const riskLabel = getRiskLabel(riskNum);
+  const confNum = story.overall_confidence ?? 0;
+
+  const loadDetail = useCallback(async () => {
+    if (detail || detailLoading) return;
+    setDetailLoading(true);
+    setDetailError(null);
+    try {
+      const [d] = await Promise.all([fetchThreatStory(story.id)]);
+      setDetail(d);
+    } catch (e) {
+      setDetailError(e instanceof Error ? e.message : "failed to load story detail");
+    } finally {
+      setDetailLoading(false);
+    }
+  }, [story.id, detail, detailLoading]);
+
+  const toggle = useCallback(() => {
+    const next = !expanded;
+    setExpanded(next);
+    if (next && !detail && !detailLoading) {
+      void loadDetail();
+    }
+  }, [expanded, detail, detailLoading, loadDetail]);
+
+  const entityTypes = useMemo(() => {
+    if (!detail) return [];
+    const byType: Record<string, number> = {};
+    for (const e of detail.entities) {
+      byType[e.indicator_type] = (byType[e.indicator_type] || 0) + 1;
+    }
+    return Object.entries(byType).map(([type, count]) => `${count} ${type}`);
+  }, [detail]);
+
+  const cveEntities = useMemo(() => {
+    if (!detail) return [];
+    return detail.entities.filter((e: ThreatStoryEntity) => e.indicator_type === "cve");
+  }, [detail]);
+
+  const sourceNames = useMemo(() => {
+    if (!detail) return [];
+    const sources = new Set<string>();
+    for (const f of detail.findings) {
+      if (f.source_name) sources.add(f.source_name);
+    }
+    return [...sources];
+  }, [detail]);
+
+  return (
+    <div className={`tf-story-card ${expanded ? "expanded" : ""}`}>
+      <div className="tf-story-header" onClick={toggle}>
+        <div className="tf-story-header-top">
+          <div className="tf-story-badges">
+            <span className="tf-story-badge-label">CORRELATED THREAT STORY</span>
+            <span className="tf-story-risk-badge" style={{ borderColor: riskColor, color: riskColor }}>
+              {riskLabel}
+            </span>
+          </div>
+          <span className="tf-story-expand-icon">{expanded ? "▲" : "▼"}</span>
+        </div>
+
+        <h3 className="tf-story-title">{story.title}</h3>
+
+        <div className="tf-story-metrics">
+          <div className="tf-story-metric">
+            <span className="tf-story-metric-val mono" style={{ color: riskColor }}>
+              {riskNum}
+            </span>
+            <span className="tf-story-metric-label">Risk</span>
+          </div>
+          <div className="tf-story-metric">
+            <span className="tf-story-metric-val mono" style={{ color: "#34d399" }}>
+              {confNum}%
+            </span>
+            <span className="tf-story-metric-label">Confidence</span>
+          </div>
+          <div className="tf-story-metric">
+            <span className="tf-story-metric-val mono">{story.finding_count}</span>
+            <span className="tf-story-metric-label">Indicators</span>
+          </div>
+          <div className="tf-story-metric">
+            <span className="tf-story-metric-val mono">{story.entity_count}</span>
+            <span className="tf-story-metric-label">Entities</span>
+          </div>
+          <div className="tf-story-metric">
+            <span className="tf-story-metric-val mono">{story.source_count}</span>
+            <span className="tf-story-metric-label">Sources</span>
+          </div>
+          {cveEntities.length > 0 && (
+            <div className="tf-story-metric">
+              <span className="tf-story-metric-val mono" style={{ color: "#f87171" }}>
+                {cveEntities.length}
+              </span>
+              <span className="tf-story-metric-label">CVEs</span>
+            </div>
+          )}
+        </div>
+
+        <div className="tf-story-time">
+          <span className="muted">{formatRelative(story.last_seen)}</span>
+          {story.first_seen && story.last_seen && story.first_seen !== story.last_seen && (
+            <span className="muted"> · window: {formatTime(story.first_seen)} → {formatTime(story.last_seen)}</span>
+          )}
+        </div>
+      </div>
+
+      {expanded && (
+        <div className="tf-story-body">
+          {detailLoading && <div className="banner">Loading story evidence…</div>}
+          {detailError && <div className="banner error">Error: {detailError}</div>}
+
+          {detail && (
+            <>
+              {/* Summary */}
+              <div className="tf-story-summary">
+                <p style={{ color: "#c8d2e4", lineHeight: 1.5, margin: 0 }}>{detail.summary.text}</p>
+              </div>
+
+              {/* Evidence chips */}
+              <div className="tf-story-evidence-chips">
+                {entityTypes.map((et: string) => (
+                  <span key={et} className="chip">{et}</span>
+                ))}
+                {cveEntities.map((cve: ThreatStoryEntity) => (
+                  <span key={cve.indicator_value} className="chip chip-cve mono">{cve.indicator_value}</span>
+                ))}
+              </div>
+
+              {/* Why this is a story */}
+              {detail.confidence_explanation.reasons.length > 0 && (
+                <div className="tf-story-why">
+                  <h4 className="tf-story-subtitle">Why this is a story</h4>
+                  <ul className="tf-story-reasons">
+                    {detail.confidence_explanation.reasons.map((r: string, i: number) => (
+                      <li key={i}>✓ {r}</li>
+                    ))}
+                  </ul>
+                  <div className="tf-story-confidence-line">
+                    <span className="muted" style={{ fontSize: 12 }}>
+                      Confidence: {detail.confidence_explanation.confidence_score}/100 ·
+                      {detail.confidence_explanation.independent_sources} independent source(s) ·
+                      {detail.confidence_explanation.confirmed_relationships} confirmed relationship(s)
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* Confirmed / Potential evidence */}
+              {detail.summary.confirmed.length > 0 && (
+                <div className="tf-story-section">
+                  <h4 className="tf-story-subtitle">Confirmed Evidence</h4>
+                  <ul className="tf-story-confirmed">
+                    {detail.summary.confirmed.map((c: ThreatStorySummary["confirmed"][number], i: number) => (
+                      <li key={i}>
+                        <span className="tf-evidence-badge confirmed">CONFIRMED</span>
+                        <span>{c.statement}</span>
+                        {c.source && <span className="muted"> — {c.source}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {detail.summary.potential.length > 0 && (
+                <div className="tf-story-section">
+                  <h4 className="tf-story-subtitle">Potential / Inferred Relationships</h4>
+                  <ul className="tf-story-potential">
+                    {detail.summary.potential.map((c: ThreatStorySummary["potential"][number], i: number) => (
+                      <li key={i}>
+                        <span className="tf-evidence-badge potential">POTENTIAL</span>
+                        <span>{c.statement}</span>
+                        {c.source && <span className="muted"> — {c.source}</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* Risk breakdown */}
+              <div className="tf-story-section">
+                <h4 className="tf-story-subtitle">Risk Assessment</h4>
+                <div className="tf-story-risk-detail">
+                  <RiskMeter score={detail.risk_explanation.final_risk} size="md" />
+                  <div className="tf-story-risk-breakdown">
+                    <span className="muted text-xs">Base: {detail.risk_explanation.base_risk}</span>
+                    <span className="muted text-xs">+ Multi-source: {detail.risk_explanation.multi_source_bonus}</span>
+                    <span className="muted text-xs">+ Correlation: {detail.risk_explanation.correlation_bonus}</span>
+                    <span className="muted text-xs">+ Recency: {detail.risk_explanation.recency_bonus}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sources */}
+              {sourceNames.length > 0 && (
+                <div className="tf-story-section">
+                  <h4 className="tf-story-subtitle">Sources</h4>
+                  <div className="tf-story-sources">
+                    {sourceNames.map((s) => (
+                      <span key={s} className="chip">{s}</span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Links */}
+              <div className="tf-story-actions">
+                <Link to={`/threat-stories/${story.id}`} className="btn-link">
+                  Open full story workspace →
+                </Link>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   GraphStory Card – expandable threat story derived from Neo4j clusters
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+function GraphStoryCard({ story }: { story: GraphStory }) {
+  const [expanded, setExpanded] = useState(false);
+
+  const riskNum = story.risk_score ?? 0;
+  const riskColor = getRiskColor(riskNum / 100);
+  const riskLabel = getRiskLabel(riskNum / 100);
+  const confNum = story.confidence_score ?? 0;
+
+  const indicatorTypes = useMemo(() => {
+    const byType: Record<string, number> = {};
+    for (const i of story.indicators) {
+      byType[i.type] = (byType[i.type] || 0) + 1;
+    }
+    return Object.entries(byType).map(([type, count]) => `${count} ${type}`);
+  }, [story.indicators]);
+
+  const timelineEvents = useMemo(() => {
+    return story.timeline.map((t) => ({
+      id: t.event_id,
+      title: `Event: ${t.event_id}`,
+      type: "observation" as const,
+      timestamp: t.collected_at,
+      source: t.source_name,
+      badge: t.severity,
+    }));
+  }, [story.timeline]);
+
+  return (
+    <div className={`tf-story-card ${expanded ? "expanded" : ""}`}>
+      <div className="tf-story-header" onClick={() => setExpanded(!expanded)}>
+        <div className="tf-story-header-top">
+          <div className="tf-story-badges">
+            <span className="tf-story-badge-label">GRAPH-DERIVED STORY</span>
+            <span className="tf-story-risk-badge" style={{ borderColor: riskColor, color: riskColor }}>
+              {riskLabel}
+            </span>
+            {story.cve_count > 0 && (
+              <span className="tf-story-risk-badge" style={{ borderColor: "#f87171", color: "#f87171" }}>
+                {story.cve_count} CVE{story.cve_count !== 1 ? "s" : ""}
+              </span>
+            )}
+          </div>
+          <span className="tf-story-expand-icon">{expanded ? "▲" : "▼"}</span>
+        </div>
+
+        <h3 className="tf-story-title">{story.title}</h3>
+
+        <div className="tf-story-metrics">
+          <div className="tf-story-metric">
+            <span className="tf-story-metric-val mono" style={{ color: riskColor }}>
+              {riskNum}
+            </span>
+            <span className="tf-story-metric-label">Risk</span>
+          </div>
+          <div className="tf-story-metric">
+            <span className="tf-story-metric-val mono" style={{ color: "#34d399" }}>
+              {confNum}%
+            </span>
+            <span className="tf-story-metric-label">Confidence</span>
+          </div>
+          <div className="tf-story-metric">
+            <span className="tf-story-metric-val mono">{story.event_count}</span>
+            <span className="tf-story-metric-label">Events</span>
+          </div>
+          <div className="tf-story-metric">
+            <span className="tf-story-metric-val mono">{story.indicator_count}</span>
+            <span className="tf-story-metric-label">Indicators</span>
+          </div>
+          <div className="tf-story-metric">
+            <span className="tf-story-metric-val mono">{story.source_count}</span>
+            <span className="tf-story-metric-label">Sources</span>
+          </div>
+        </div>
+
+        <div className="tf-story-time">
+          <span className="muted">{formatRelative(story.last_seen)}</span>
+          {story.first_seen && story.last_seen && story.first_seen !== story.last_seen && (
+            <span className="muted"> · window: {formatTime(story.first_seen)} → {formatTime(story.last_seen)}</span>
+          )}
+        </div>
+      </div>
+
+      {expanded && (
+        <div className="tf-story-body">
+          {/* Correlation Reasons */}
+          {story.correlation_reasons.length > 0 && (
+            <div className="tf-story-why">
+              <h4 className="tf-story-subtitle">Why this is a story</h4>
+              <ul className="tf-story-reasons">
+                {story.correlation_reasons.map((r, i) => (
+                  <li key={i}>✓ {r}</li>
+                ))}
+              </ul>
+              <div className="tf-story-confidence-line">
+                <span className="muted" style={{ fontSize: 12 }}>
+                  Data source: Neo4j graph · Generated {formatTime(story.first_seen)}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Evidence Matrix: Indicators */}
+          {story.indicators.length > 0 && (
+            <div className="tf-story-section">
+              <h4 className="tf-story-subtitle">Indicators ({story.indicators.length})</h4>
+              <div className="tf-story-evidence-chips">
+                {indicatorTypes.map((et) => (
+                  <span key={et} className="chip">{et}</span>
+                ))}
+              </div>
+              <table className="findings-table" style={{ marginTop: 8 }}>
+                <thead>
+                  <tr>
+                    <th>Type</th>
+                    <th>Value</th>
+                    <th>Risk</th>
+                    <th>Severity</th>
+                    <th>Seen</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {story.indicators.slice(0, 10).map((ind) => (
+                    <tr key={ind.value}>
+                      <td className="mono">{ind.type}</td>
+                      <td className="mono">{ind.value.length > 40 ? ind.value.slice(0, 40) + "…" : ind.value}</td>
+                      <td className="mono" style={{ color: getRiskColor(ind.risk ?? 0) }}>
+                        {Math.round((ind.risk ?? 0) * 100)}
+                      </td>
+                      <td>
+                        <SeverityBadge severity={ind.severity ?? "low"} />
+                      </td>
+                      <td className="muted">{formatRelative(ind.last_seen)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {story.indicators.length > 10 && (
+                <span className="muted" style={{ fontSize: 12 }}>+{story.indicators.length - 10} more indicators</span>
+              )}
+            </div>
+          )}
+
+          {/* NVD Section: CVEs */}
+          {story.cves.length > 0 && (
+            <div className="tf-story-section">
+              <h4 className="tf-story-subtitle">Vulnerabilities ({story.cves.length})</h4>
+              <div className="tf-story-cves">
+                {story.cves.map((cve) => (
+                  <Card key={cve.cve_id} className="feed-item">
+                    <div className="feed-row">
+                      <div className="feed-main">
+                        <div className="feed-title">
+                          <span className="mono" style={{ color: "#f87171", fontWeight: 700 }}>{cve.cve_id}</span>
+                          <span className="tf-story-risk-badge" style={{ borderColor: getRiskColor((cve.cvss ?? 0) / 10), color: getRiskColor((cve.cvss ?? 0) / 10) }}>
+                            CVSS {cve.cvss?.toFixed(1) ?? "—"}
+                          </span>
+                        </div>
+                        {cve.description && (
+                          <div className="feed-desc" style={{ marginTop: 4 }}>{cve.description.slice(0, 200)}{cve.description.length > 200 ? "…" : ""}</div>
+                        )}
+                      </div>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ATT&CK Techniques */}
+          {story.techniques.length > 0 && (
+            <div className="tf-story-section">
+              <h4 className="tf-story-subtitle">ATT&CK Techniques ({story.techniques.length})</h4>
+              <div className="tf-story-techniques">
+                {story.techniques.map((t) => (
+                  <div key={t.technique_id} className="tf-story-technique">
+                    <span className="mono" style={{ color: "#818cf8", fontWeight: 600 }}>{t.technique_id}</span>
+                    <span>{t.name}</span>
+                    <span className="muted" style={{ fontSize: 12 }}>({t.indicators.length} indicator{t.indicators.length !== 1 ? "s" : ""})</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Sources */}
+          {story.sources.length > 0 && (
+            <div className="tf-story-section">
+              <h4 className="tf-story-subtitle">Sources ({story.sources.length})</h4>
+              <div className="tf-story-sources">
+                {story.sources.map((s) => (
+                  <div key={s.name} className="tf-story-source-item">
+                    <span className="chip">{s.name}</span>
+                    <span className="muted" style={{ fontSize: 12 }}>
+                      {s.type} · {s.event_count} event{s.event_count !== 1 ? "s" : ""}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Evidence Timeline */}
+          {timelineEvents.length > 0 && (
+            <div className="tf-story-section">
+              <h4 className="tf-story-subtitle">Evidence Timeline</h4>
+              <Timeline events={timelineEvents} />
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Investigation Card – Neo4j-derived investigation from new API
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+function InvestigationCard({ investigation }: { investigation: InvestigationDetail }) {
+  const riskNum = investigation.overall_risk ?? 0;
+  const riskColor = getRiskColor(riskNum / 100);
+  const riskLabel = getRiskLabel(riskNum / 100);
+  const confNum = investigation.overall_confidence ?? 0;
+
+  const indicatorTypes = useMemo(() => {
+    const byType: Record<string, number> = {};
+    for (const e of investigation.entities) {
+      byType[e.indicator_type] = (byType[e.indicator_type] || 0) + 1;
+    }
+    return Object.entries(byType).map(([type, count]) => `${count} ${type}`);
+  }, [investigation.entities]);
+
+  return (
+    <Link to={`/investigation/${investigation.id}`} className="tf-story-card-link">
+      <div className="tf-story-card">
+        <div className="tf-story-header">
+          <div className="tf-story-header-top">
+            <div className="tf-story-badges">
+              <span className="tf-story-badge-label">INVESTIGATION</span>
+              <span className="tf-story-risk-badge" style={{ borderColor: riskColor, color: riskColor }}>
+                {riskLabel}
+              </span>
+              {investigation.cve_count > 0 && (
+                <span className="tf-story-risk-badge" style={{ borderColor: "#f87171", color: "#f87171" }}>
+                  {investigation.cve_count} CVE{investigation.cve_count !== 1 ? "s" : ""}
+                </span>
+              )}
+            </div>
+            <span className="tf-story-expand-icon">\u2192</span>
+          </div>
+
+          <h3 className="tf-story-title">{investigation.title}</h3>
+
+          <div className="tf-story-metrics">
+            <div className="tf-story-metric">
+              <span className="tf-story-metric-val mono" style={{ color: riskColor }}>{riskNum}</span>
+              <span className="tf-story-metric-label">Risk</span>
+            </div>
+            <div className="tf-story-metric">
+              <span className="tf-story-metric-val mono" style={{ color: "#34d399" }}>{confNum}%</span>
+              <span className="tf-story-metric-label">Confidence</span>
+            </div>
+            <div className="tf-story-metric">
+              <span className="tf-story-metric-val mono">{investigation.event_count}</span>
+              <span className="tf-story-metric-label">Events</span>
+            </div>
+            <div className="tf-story-metric">
+              <span className="tf-story-metric-val mono">{investigation.indicator_count}</span>
+              <span className="tf-story-metric-label">Indicators</span>
+            </div>
+            <div className="tf-story-metric">
+              <span className="tf-story-metric-val mono">{investigation.source_count}</span>
+              <span className="tf-story-metric-label">Sources</span>
+            </div>
+          </div>
+
+          <div className="tf-story-evidence-chips">
+            {indicatorTypes.map((et) => (
+              <span key={et} className="chip">{et}</span>
+            ))}
+          </div>
+
+          {investigation.correlation.reasons.length > 0 && (
+            <div className="tf-story-why" style={{ marginTop: 8 }}>
+              <ul className="tf-story-reasons">
+                {investigation.correlation.reasons.slice(0, 3).map((r, i) => (
+                  <li key={i}>\u2713 {r}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="tf-story-time">
+            <span className="muted">{formatRelative(investigation.last_seen)}</span>
+            {investigation.first_seen && investigation.last_seen && investigation.first_seen !== investigation.last_seen && (
+              <span className="muted"> \u00b7 window: {formatTime(investigation.first_seen)} \u2192 {formatTime(investigation.last_seen)}</span>
+            )}
+          </div>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Threat Detail \u2013 existing drawer for individual events
+   ═══════════════════════════════════════════════════════════════════════════ */
 
 function ThreatDetail({ event, onClose }: { event: ThreatEvent; onClose: () => void }) {
   const [activeTab, setActiveTab] = useState<"overview" | "indicators" | "sources" | "enrichment" | "risk" | "timeline" | "related">("overview");

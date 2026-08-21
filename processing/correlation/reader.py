@@ -53,6 +53,35 @@ class GraphReader:
             )
             return [_record(row) for row in result]
 
+    def co_occurring_indicators(
+        self,
+        indicator_value: str,
+        *,
+        limit: int = _DEFAULT_LIMIT,
+    ) -> list[dict[str, Any]]:
+        """Indicators that share an ObservationEvent with the given indicator.
+
+        Bounded two-hop traversal: indicator <- event -> indicator. Used to
+        surface evidence-backed associations between entities in a story.
+        """
+        with self._driver.session() as session:
+            result = session.run(
+                """
+                MATCH (i:Indicator {value: $value})<-[:CONTAINS]-(e:ObservationEvent)-[:CONTAINS]->(o:Indicator)
+                WHERE o.value <> $value
+                WITH o, collect(DISTINCT e.event_id) AS events
+                RETURN o.type AS type, o.value AS value,
+                       o.risk_score AS risk_score,
+                       o.severity AS severity,
+                       size(events) AS event_count
+                ORDER BY event_count DESC, o.value
+                LIMIT $limit
+                """,
+                value=indicator_value,
+                limit=limit,
+            )
+            return [_record(row) for row in result]
+
     def sources_for_indicator(self, indicator_value: str) -> list[str]:
         """Distinct source names reporting an indicator (source diversity)."""
         with self._driver.session() as session:
