@@ -15,6 +15,8 @@ import CasesPage from "./pages/CasesPage";
 import InvestigationsPage from "./pages/InvestigationsPage";
 import SettingsPage from "./pages/SettingsPage";
 import FindingsPage from "./pages/FindingsPage";
+import ThreatStoryDetailPage from "./pages/ThreatStoryDetailPage";
+import ThreatDNAWorkspace from "./pages/ThreatDNAWorkspace";
 
 const router = createHashRouter([
   {
@@ -37,6 +39,9 @@ const router = createHashRouter([
       { path: "alerts", element: <AlertsPage /> },
       { path: "cases", element: <CasesPage /> },
       { path: "investigations", element: <InvestigationsPage /> },
+      { path: "threat-stories", element: <Navigate to="/threat-feed" replace /> },
+      { path: "threat-stories/:id", element: <ThreatStoryDetailPage /> },
+      { path: "investigation/:id", element: <ThreatDNAWorkspace /> },
       { path: "settings", element: <SettingsPage /> },
       { path: "findings", element: <FindingsPage /> },
     ],

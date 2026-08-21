@@ -188,6 +188,20 @@ export interface ThreatFeedPage {
   items: ThreatEvent[];
 }
 
+export interface ThreatFeedStatistics {
+  total_events: number;
+  total_stories: number;
+  critical_high_count: number;
+  last_updated: string | null;
+  story_source?: "postgresql" | "neo4j";
+}
+
+export interface ThreatFeedResponse {
+  stories: ThreatStoryListPage;
+  events: ThreatFeedPage;
+  statistics: ThreatFeedStatistics;
+}
+
 // ---------------------------------------------------------------------------
 // Level 5: alerts
 // ---------------------------------------------------------------------------
@@ -483,6 +497,247 @@ export interface GraphResponse {
 }
 
 // ---------------------------------------------------------------------------
+// Level 6: threat stories (Threat DNA)
+// ---------------------------------------------------------------------------
+
+export interface ThreatStory {
+  id: number;
+  title: string;
+  status: string;
+  first_seen: string | null;
+  last_seen: string | null;
+  overall_risk: number | null;
+  overall_confidence: number | null;
+  created_at: string | null;
+  updated_at: string | null;
+  finding_count: number;
+  entity_count: number;
+  source_count: number;
+}
+
+export interface ThreatStoryListPage {
+  count: number;
+  items: ThreatStory[];
+}
+
+// ---------------------------------------------------------------------------
+// Level 6: graph-derived threat stories (from Neo4j clusters)
+// ---------------------------------------------------------------------------
+
+export interface GraphStoryIndicator {
+  type: string;
+  value: string;
+  risk: number | null;
+  severity: string | null;
+  confidence: number | null;
+  first_seen: string | null;
+  last_seen: string | null;
+  event_count: number;
+}
+
+export interface GraphStoryEvent {
+  event_id: string;
+  source_name: string;
+  source_type: string;
+  collected_at: string | null;
+  severity: string;
+  risk_score: number | null;
+}
+
+export interface GraphStorySource {
+  name: string;
+  type: string;
+  event_count: number;
+  first_seen: string | null;
+  last_seen: string | null;
+}
+
+export interface GraphStoryCve {
+  cve_id: string;
+  cvss: number | null;
+  severity: string | null;
+  description: string | null;
+  published: string | null;
+}
+
+export interface GraphStoryTechnique {
+  technique_id: string;
+  name: string | null;
+  indicators: string[];
+}
+
+export interface GraphStoryTimeline {
+  event_id: string;
+  source_name: string;
+  severity: string;
+  collected_at: string | null;
+}
+
+export interface GraphStory {
+  id: string;
+  title: string;
+  status: string;
+  risk_score: number;
+  confidence_score: number;
+  first_seen: string | null;
+  last_seen: string | null;
+  event_count: number;
+  indicator_count: number;
+  source_count: number;
+  cve_count: number;
+  events: GraphStoryEvent[];
+  indicators: GraphStoryIndicator[];
+  sources: GraphStorySource[];
+  cves: GraphStoryCve[];
+  techniques: GraphStoryTechnique[];
+  timeline: GraphStoryTimeline[];
+  correlation_reasons: string[];
+  data_source: string;
+}
+
+export interface GraphStoryListPage {
+  stories: GraphStory[];
+  total: number;
+  generated_at: string;
+  data_source: { neo4j: boolean; postgresql: boolean; nvd: boolean };
+}
+
+export interface GraphHealth {
+  status: string;
+  neo4j_connected: boolean;
+  neo4j_nodes: number;
+  neo4j_relationships: number;
+  node_counts: Record<string, number>;
+  relationship_counts: Record<string, number>;
+  candidate_clusters: number;
+}
+
+export interface ThreatStorySummary {
+  text: string;
+  confirmed: Array<{
+    statement: string;
+    source: string | null;
+    relationship_type: string;
+  }>;
+  potential: Array<{
+    statement: string;
+    source: string | null;
+    relationship_type: string;
+  }>;
+  finding_count: number;
+  indicator_type_count: number;
+  source_count: number;
+}
+
+export interface ThreatStoryEntity {
+  indicator_type: string;
+  indicator_value: string;
+  risk: number | null;
+  first_seen: string | null;
+  last_seen: string | null;
+  source_count: number;
+  sources: string[];
+  finding_count: number;
+}
+
+export interface ThreatStoryEvidence {
+  indicator_type: string;
+  indicator_value: string;
+  relationship_type: string;
+  relationship_strength: number;
+  relationship_status: string;
+  source_name: string;
+  evidence: string;
+  first_seen: string | null;
+  last_seen: string | null;
+}
+
+export interface ThreatStoryFinding {
+  finding_id: number;
+  event_id: string;
+  source_name: string;
+  source_type: string;
+  source_url: string | null;
+  indicator_type: string;
+  indicator_value: string;
+  risk_score: number | null;
+  confidence: number | null;
+  severity: string;
+  observed_at: string | null;
+}
+
+export interface ThreatStoryDetail extends ThreatStory {
+  summary: ThreatStorySummary;
+  entities: ThreatStoryEntity[];
+  evidence: ThreatStoryEvidence[];
+  findings: ThreatStoryFinding[];
+  risk_explanation: {
+    base_risk: number;
+    multi_source_bonus: number;
+    correlation_bonus: number;
+    recency_bonus: number;
+    final_risk: number;
+    finding_count: number;
+    source_count: number;
+    indicator_type_count: number;
+  };
+  confidence_explanation: {
+    confidence_score: number;
+    reasons: string[];
+    independent_sources: number;
+    confirmed_relationships: number;
+    provenance_completeness: number;
+    average_relationship_strength: number;
+  };
+}
+
+export interface ThreatStoryTimelineEvent {
+  id: number;
+  event_type: string;
+  entity_type: string | null;
+  entity_value: string | null;
+  source_name: string;
+  finding_id: number | null;
+  risk_before: number | null;
+  risk_after: number | null;
+  confidence_before: number | null;
+  confidence_after: number | null;
+  detail: string;
+  created_at: string | null;
+}
+
+export interface ThreatStoryTimeline {
+  investigation_id: number;
+  events: ThreatStoryTimelineEvent[];
+}
+
+export interface StoryGraphNode {
+  id: string;
+  label: string;
+  type: string;
+  kind: string;
+  risk?: number | null;
+  source?: string;
+}
+
+export interface StoryGraphEdge {
+  from: string;
+  to: string;
+  relationship: string;
+  confidence: string;
+  source: string;
+  evidence: string;
+}
+
+export interface StoryGraph {
+  investigation_id: number;
+  available: boolean;
+  note: string;
+  nodes: StoryGraphNode[];
+  edges: StoryGraphEdge[];
+}
+
+// ---------------------------------------------------------------------------
 // client
 // ---------------------------------------------------------------------------
 
@@ -590,6 +845,12 @@ export function fetchThreats(
 
 export function fetchThreat(eventId: string, sourceName?: string): Promise<ThreatEvent> {
   return request<ThreatEvent>(`/threats/${encodeURIComponent(eventId)}${queryString({ source_name: sourceName })}`);
+}
+
+export function fetchThreatFeed(
+  params: { severity?: string; source_type?: string; limit?: number; offset?: number; story_limit?: number } = {},
+): Promise<ThreatFeedResponse> {
+  return request<ThreatFeedResponse>(`/threats/feed${queryString(params)}`);
 }
 
 export function fetchAlerts(
@@ -760,6 +1021,178 @@ export function fetchGraphNeighbors(
 
 export function fetchFindingRelations(findingId: number): Promise<{ relations: unknown[]; derived: unknown[] }> {
   return request(`/findings/${findingId}/related`);
+}
+
+export interface ThreatStoriesQuery {
+  limit?: number;
+  offset?: number;
+  status?: string;
+  min_risk?: number;
+  max_risk?: number;
+  search?: string;
+  source?: string;
+  date_from?: string;
+  date_to?: string;
+}
+
+export function fetchThreatStories(params: ThreatStoriesQuery = {}): Promise<ThreatStoryListPage> {
+  return request<ThreatStoryListPage>(
+    `/threat-stories${queryString(params as Record<string, string | number | undefined>)}`,
+  );
+}
+
+export function fetchActiveThreatStories(limit = 5): Promise<ThreatStory[]> {
+  return request<ThreatStory[]>(`/threat-stories/active${queryString({ limit })}`);
+}
+
+export function fetchThreatStory(id: number): Promise<ThreatStoryDetail> {
+  return request<ThreatStoryDetail>(`/threat-stories/${id}`);
+}
+
+export function fetchThreatStoryTimeline(id: number): Promise<ThreatStoryTimeline> {
+  return request<ThreatStoryTimeline>(`/threat-stories/${id}/timeline`);
+}
+
+export function fetchThreatStoryEntities(
+  id: number,
+): Promise<{ investigation_id: number; entities: ThreatStoryEntity[] }> {
+  return request(`/threat-stories/${id}/entities`);
+}
+
+export function fetchThreatStoryEvidence(
+  id: number,
+): Promise<{ investigation_id: number; evidence: ThreatStoryEvidence[] }> {
+  return request(`/threat-stories/${id}/evidence`);
+}
+
+export function fetchThreatStoryGraph(id: number): Promise<StoryGraph> {
+  return request<StoryGraph>(`/threat-stories/${id}/graph`);
+}
+
+// ---------------------------------------------------------------------------
+// Level 6: graph correlation (Neo4j-derived stories)
+// ---------------------------------------------------------------------------
+
+export function fetchGraphStories(limit = 50): Promise<GraphStoryListPage> {
+  return request<GraphStoryListPage>(`/correlation/graph/stories${queryString({ limit })}`);
+}
+
+export function fetchGraphHealth(): Promise<GraphHealth> {
+  return request<GraphHealth>("/correlation/graph/health");
+}
+
+export function fetchGraphDebugSample(): Promise<{ found: boolean; story?: GraphStory; message?: string }> {
+  return request("/correlation/graph/debug/sample");
+}
+
+// ---------------------------------------------------------------------------
+// Level 6: investigations v2 (Neo4j-derived)
+// ---------------------------------------------------------------------------
+
+export interface InvestigationEntity {
+  indicator_type: string;
+  indicator_value: string;
+  risk: number;
+  first_seen: string | null;
+  last_seen: string | null;
+  source_count: number;
+  sources: string[];
+  finding_count: number;
+}
+
+export interface InvestigationFinding {
+  event_id: string;
+  source_name: string;
+  source_type: string;
+  indicator_type: string;
+  indicator_value: string;
+  risk_score: number | null;
+  severity: string;
+  confidence: number | null;
+  observed_at: string | null;
+}
+
+export interface InvestigationSource {
+  name: string;
+  type: string;
+  event_count: number;
+}
+
+export interface InvestigationCve {
+  cve_id: string;
+  cvss: number | null;
+  severity: string | null;
+  description: string | null;
+  published: string | null;
+}
+
+export interface InvestigationTechnique {
+  technique_id: string;
+  name: string | null;
+  indicators: string[];
+}
+
+export interface InvestigationGraphNode {
+  id: string;
+  label: string;
+  type: string;
+  kind: string;
+  risk?: number | null;
+  severity?: string | null;
+  cvss?: number | null;
+  source?: string;
+}
+
+export interface InvestigationGraphEdge {
+  from: string;
+  to: string;
+  relationship: string;
+  confidence: string;
+  source: string;
+  evidence: string;
+  weight?: number;
+}
+
+export interface InvestigationDetail {
+  id: string;
+  title: string;
+  status: string;
+  overall_risk: number;
+  overall_confidence: number;
+  first_seen: string | null;
+  last_seen: string | null;
+  event_count: number;
+  indicator_count: number;
+  source_count: number;
+  cve_count: number;
+  entities: InvestigationEntity[];
+  findings: InvestigationFinding[];
+  sources: InvestigationSource[];
+  cves: InvestigationCve[];
+  techniques: InvestigationTechnique[];
+  graph: { nodes: InvestigationGraphNode[]; edges: InvestigationGraphEdge[] };
+  correlation: { reasons: string[]; strength: number };
+  data_source: string;
+}
+
+export interface InvestigationListPage {
+  count: number;
+  items: InvestigationDetail[];
+  generated_at: string;
+}
+
+export function fetchInvestigationsV2(limit = 50): Promise<InvestigationListPage> {
+  return request<InvestigationListPage>(`/investigations-v2${queryString({ limit })}`);
+}
+
+export function fetchInvestigationV2(id: string): Promise<InvestigationDetail> {
+  return request<InvestigationDetail>(`/investigations-v2/${encodeURIComponent(id)}`);
+}
+
+export function reconcileThreatStories(
+  hours?: number,
+): Promise<{ events: number; findings: number; created: number; attached: number }> {
+  return request(`/threat-stories/reconcile${queryString({ hours })}`, { method: "POST" });
 }
 
 export interface IocCorrelation {
